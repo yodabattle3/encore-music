@@ -1,9 +1,14 @@
-# Builds the APK on GitHub's servers. Push this project to a GitHub repo, then open
-# the "Actions" tab: the finished APK is attached to each run as "Encore-apk".
+# Builds the APK on GitHub's servers on every push.
+# - The APK is attached to each run as "Encore-apk".
+# - Pushes to main also publish a GitHub Release ("build-<number>"), which Encore's
+#   in-app updater checks for. (The updater can only see releases if the repo is public.)
 name: Build APK
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,3 +28,12 @@ jobs:
         with:
           name: Encore-apk
           path: app/build/outputs/apk/release/*.apk
+      - name: Publish release for the in-app updater
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk encore.apk
+          git log -1 --pretty=%B > notes.txt
+          gh release create "build-${{ github.run_number }}" encore.apk \
+            --title "Encore build ${{ github.run_number }}" --notes-file notes.txt

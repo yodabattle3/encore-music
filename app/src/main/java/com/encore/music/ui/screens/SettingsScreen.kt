@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
@@ -45,11 +47,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.encore.music.data.AppSettings
+import com.encore.music.data.Support
+import com.encore.music.ui.components.SupportDialog
+import com.encore.music.ui.components.UpdateDialog
+import kotlinx.coroutines.launch
 import com.encore.music.data.ThemeMode
 import com.encore.music.ui.LocalActions
 import com.encore.music.ui.LocalLibrary
@@ -63,6 +71,8 @@ fun SettingsScreen() {
     val s = library.settings
     fun set(block: (AppSettings) -> AppSettings) = app.library.updateSettings(block)
     var confirm by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val updateInfo by app.updater.available.collectAsStateWithLifecycle()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
@@ -158,10 +168,32 @@ fun SettingsScreen() {
             Link("Remove all downloads", "${library.downloads.size} songs • ${"%.1f".format(mb)} MB", Icons.Rounded.Refresh) { confirm = "downloads" }
         }
 
+        item { Group("Updates") }
+        item { Toggle("Check for updates automatically", "Looks for a new Encore build when the app opens", s.autoUpdate) { v -> set { it.copy(autoUpdate = v) } } }
+        item {
+            Link("Check for updates now", "You have build ${app.updater.currentBuild}", Icons.Rounded.SystemUpdate) {
+                scope.launch {
+                    runCatching { app.updater.check(force = true) }.fold(
+                        onSuccess = { info ->
+                            if (info != null) confirm = "update"
+                            else app.player.toast("You're on the latest version (build ${app.updater.currentBuild}).")
+                        },
+                        onFailure = { app.player.toast(it.message ?: "Couldn't check for updates") },
+                    )
+                }
+            }
+        }
+
+        if (Support.LINKS.isNotEmpty()) {
+            item { Group("Support Encore") }
+            item { Link("Support the developer", "Encore is free. Donations help keep it going.", Icons.Rounded.Favorite) { confirm = "support" } }
+            item { Toggle("Show support reminders", "An occasional popup, at most once a month", s.supportPrompts) { v -> set { it.copy(supportPrompts = v) } } }
+        }
+
         item { Group("About") }
         item {
             Column(Modifier.padding(16.dp)) {
-                Text("Encore 1.0", style = MaterialTheme.typography.bodyLarge)
+                Text("Encore build ${app.updater.currentBuild}", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     "Streaming: Audius (free music published by independent artists)\n" +
                         "Lyrics: LRCLIB\nRadio: radio-browser.info community directory\n" +
@@ -179,6 +211,8 @@ fun SettingsScreen() {
         "spotify" -> ConfirmDialog("Disconnect Spotify?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
             app.spotify.disconnect()
         }
+        "update" -> updateInfo?.let { UpdateDialog(it, onDismiss = { confirm = null }) }
+        "support" -> SupportDialog(onDismiss = { confirm = null }, fromSettings = true)
         "ytdisconnect" -> ConfirmDialog("Disconnect YouTube Music?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
             app.youtube.disconnect()
         }

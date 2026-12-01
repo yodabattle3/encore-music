@@ -49,8 +49,18 @@ Up next / Lyrics / Related tabs in the player, player colours from the album art
 - Resumes your queue and position after a restart
 - Lock-screen, notification, Bluetooth and headset controls
 
+## Updates
+Every push to `main` builds the app and publishes a GitHub Release named `build-<number>`. Encore checks for a newer
+release when it opens (Settings → Updates), downloads it and opens Android's installer; you confirm with one tap.
+The updater reads releases anonymously, so **the repository must be public** for it to see them.
+
+## Support prompt
+An occasional "Enjoying Encore?" popup (after 5 opens and 3 days, then at most every 30 days) links to your donation
+pages. Users can tap "Don't ask again" or turn it off in Settings. Add your links in
+`app/src/main/java/com/encore/music/data/Support.kt` (`LINKS`); while that list is empty the popup stays hidden.
+
 ## Install on your phone
-The built APK is at `app/build/outputs/apk/release/app-release.apk`.
+Download `encore.apk` from the newest release on the repo's Releases page (or the "Encore-apk" artifact of a build run).
 
 1. Copy the APK to your phone (USB, Google Drive, email…).
 2. Open it on the phone and allow "Install unknown apps" for the app you opened it with.

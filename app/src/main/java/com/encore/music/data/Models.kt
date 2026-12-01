@@ -131,6 +131,8 @@ data class AppSettings(
     /** OAuth client ("TVs and Limited Input devices") from the user's own Google Cloud project. */
     val ytClientId: String = "",
     val ytClientSecret: String = "",
+    val autoUpdate: Boolean = true,
+    val supportPrompts: Boolean = true,
 )
 
 @Serializable

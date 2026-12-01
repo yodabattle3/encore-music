@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) app.support.recordOpen()
         setContent {
             val settings by app.library.settings.collectAsStateWithLifecycle()
             EncoreTheme(settings) {

@@ -44,6 +44,8 @@ import androidx.navigation.navArgument
 import com.encore.music.EncoreApp
 import com.encore.music.data.Track
 import com.encore.music.ui.components.AddToPlaylistDialog
+import com.encore.music.ui.components.SupportDialog
+import com.encore.music.ui.components.UpdateDialog
 import com.encore.music.ui.components.TrackMenuSheet
 import com.encore.music.ui.player.MiniPlayer
 import com.encore.music.ui.player.NowPlayingScreen
@@ -65,6 +67,7 @@ import com.encore.music.ui.screens.SpotifyScreen
 import com.encore.music.ui.screens.StatsScreen
 import com.encore.music.ui.screens.YouTubePlaylistScreen
 import com.encore.music.ui.screens.YouTubeScreen
+import kotlinx.coroutines.delay
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -95,6 +98,24 @@ fun EncoreRoot(app: EncoreApp) {
             openPlayer = { playerOpen = true },
             closePlayer = { playerOpen = false },
         )
+    }
+
+    var showUpdate by remember { mutableStateOf(false) }
+    var showSupport by remember { mutableStateOf(false) }
+    val update by app.updater.available.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        if (app.library.settings.value.autoUpdate) {
+            runCatching { app.updater.check(force = false) }
+            if (app.updater.available.value != null) {
+                showUpdate = true
+                return@LaunchedEffect
+            }
+        }
+        delay(5_000)
+        if (app.support.shouldPrompt()) {
+            app.support.markPrompted()
+            showSupport = true
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -193,6 +214,8 @@ fun EncoreRoot(app: EncoreApp) {
         }
 
         menu?.let { (track, context) -> TrackMenuSheet(track, context, onDismiss = { menu = null }) }
+        if (showUpdate) update?.let { UpdateDialog(it, onDismiss = { showUpdate = false }) }
+        if (showSupport) SupportDialog(onDismiss = { showSupport = false })
         addToPlaylist?.let { tracks -> AddToPlaylistDialog(tracks, onDismiss = { addToPlaylist = null }) }
     }
 }
