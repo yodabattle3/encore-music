@@ -1,0 +1,202 @@
+package com.encore.music.ui.screens
+
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.encore.music.data.AppSettings
+import com.encore.music.data.ThemeMode
+import com.encore.music.ui.LocalActions
+import com.encore.music.ui.LocalLibrary
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsScreen() {
+    val ui = LocalActions.current
+    val app = ui.app
+    val library = LocalLibrary.current
+    val s = library.settings
+    fun set(block: (AppSettings) -> AppSettings) = app.library.updateSettings(block)
+    var confirm by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { ui.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                Text("Settings", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+
+        item { Group("Appearance") }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Theme", style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.width(8.dp))
+                val modes = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark", ThemeMode.BLACK to "Black")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    modes.forEachIndexed { i, (mode, label) ->
+                        SegmentedButton(
+                            selected = s.theme == mode,
+                            onClick = { set { it.copy(theme = mode) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        ) { Text(label) }
+                    }
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            item { Toggle("Material You colours", "Match the app to your wallpaper", s.dynamicColor) { v -> set { it.copy(dynamicColor = v) } } }
+        }
+        item { Toggle("Colour from album art", "Tint the player with each song's artwork", s.artworkColors) { v -> set { it.copy(artworkColors = v) } } }
+
+        item { Group("Playback") }
+        item { Toggle("Autoplay", "Keep playing similar songs when your queue ends", s.autoplay) { v -> set { it.copy(autoplay = v) } } }
+        item {
+            var fade by remember(s.fadeSeconds) { mutableFloatStateOf(s.fadeSeconds.toFloat()) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Fade between songs", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (fade.roundToInt() == 0) "Off" else "${fade.roundToInt()} seconds fade out and in",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    value = fade, onValueChange = { fade = it }, valueRange = 0f..12f, steps = 11,
+                    onValueChangeFinished = { set { it.copy(fadeSeconds = fade.roundToInt()) } },
+                )
+            }
+        }
+        item { Toggle("Skip silence", "Trim silent gaps at the start, end and middle of tracks", s.skipSilence) { v -> set { it.copy(skipSilence = v) } } }
+        item { Toggle("Loudness boost", "Make quiet tracks louder", s.loudnessBoost) { v -> set { it.copy(loudnessBoost = v) } } }
+        item { Toggle("Pause when headphones disconnect", null, s.pauseOnDisconnect) { v -> set { it.copy(pauseOnDisconnect = v) } } }
+        item { Link("Equalizer", if (s.eqEnabled) "On" else "Off", Icons.Rounded.GraphicEq) { ui.openEqualizer() } }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Playback speed", style = MaterialTheme.typography.bodyLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp)) {
+                    itemsIndexed(listOf(0.75f, 1f, 1.25f, 1.5f, 2f)) { _, sp ->
+                        FilterChip(selected = s.speed == sp, onClick = { app.player.setSpeed(sp, s.pitch) }, label = { Text("${sp}x") })
+                    }
+                }
+            }
+        }
+
+        item { Group("Library & privacy") }
+        item { Toggle("Save listening history", "Powers Quick picks, Recap and recommendations. Stays on this phone.", s.saveHistory) { v -> set { it.copy(saveHistory = v) } } }
+        item { Link("Clear listening history", "${library.history.size} plays recorded", Icons.Rounded.Refresh) { confirm = "history" } }
+        item { Link("Clear search history", null, Icons.Rounded.Refresh) { app.library.clearSearchHistory() } }
+        item {
+            val mb = library.downloads.values.sumOf { it.bytes } / 1_048_576.0
+            Link("Remove all downloads", "${library.downloads.size} songs • ${"%.1f".format(mb)} MB", Icons.Rounded.Refresh) { confirm = "downloads" }
+        }
+
+        item { Group("About") }
+        item {
+            Column(Modifier.padding(16.dp)) {
+                Text("Encore 1.0", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Streaming: Audius (free music published by independent artists)\n" +
+                        "Lyrics: LRCLIB\nRadio: radio-browser.info community directory\n" +
+                        "No account, no ads, no tracking. Your library is stored only on this device.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    when (confirm) {
+        "history" -> ConfirmDialog("Clear listening history?", "Your Recap, Quick picks and Most played will start fresh.", onDismiss = { confirm = null }) {
+            app.library.clearHistory()
+        }
+        "downloads" -> ConfirmDialog("Remove all downloads?", "The songs stay in your library but will stream again.", onDismiss = { confirm = null }) {
+            app.downloads.removeAll()
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDialog(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Group(title: String) {
+    Column {
+        HorizontalDivider(Modifier.padding(top = 12.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+    }
+}
+
+@Composable
+private fun Toggle(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun Link(title: String, subtitle: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

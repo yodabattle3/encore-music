@@ -1,0 +1,53 @@
+package com.encore.music
+
+import android.app.Application
+import androidx.media3.common.MediaItem
+import com.encore.music.data.Downloads
+import com.encore.music.data.Library
+import com.encore.music.data.LocalMusic
+import com.encore.music.data.Track
+import com.encore.music.playback.AudioEffects
+import com.encore.music.playback.MediaItems
+import com.encore.music.playback.PlayerConnection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class EncoreApp : Application() {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var library: Library
+        private set
+    lateinit var downloads: Downloads
+        private set
+    lateinit var player: PlayerConnection
+        private set
+    val effects = AudioEffects()
+
+    private val _localTracks = MutableStateFlow<List<Track>?>(null)
+    /** Music files on the device; null until scanned. */
+    val localTracks: StateFlow<List<Track>?> = _localTracks.asStateFlow()
+
+    override fun onCreate() {
+        super.onCreate()
+        library = Library(this, appScope)
+        downloads = Downloads(this, library, appScope)
+        player = PlayerConnection(this)
+        refreshLocal()
+    }
+
+    fun refreshLocal() {
+        if (!LocalMusic.hasPermission(this)) return
+        appScope.launch { _localTracks.value = LocalMusic.scan(this@EncoreApp) }
+    }
+
+    suspend fun localLibrary(): List<Track> =
+        _localTracks.value ?: LocalMusic.scan(this).also { _localTracks.value = it }
+
+    /** Plays a downloaded copy when one exists, otherwise streams. */
+    fun mediaItemFor(track: Track): MediaItem =
+        MediaItems.build(track, downloads.localUri(track.id) ?: track.streamUrl)
+}
