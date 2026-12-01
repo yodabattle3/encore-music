@@ -107,7 +107,10 @@ class YouTube(context: Context, private val library: Library) {
             when (o?.str("error")) {
                 "authorization_pending" -> Unit
                 "slow_down" -> interval += 5
-                "access_denied" -> throw YouTubeException("Access was denied on the Google page.")
+                "access_denied" -> throw YouTubeException(
+                    "Google blocked the sign-in. If it said the app is being tested, open Google Cloud → Google Auth Platform → " +
+                        "Audience, then either add this Google account under Test users or press \"Publish app\". Then tap Connect again.",
+                )
                 "expired_token" -> throw YouTubeException("The code expired. Try connecting again.")
                 else -> throw YouTubeException(googleError(o, res.code))
             }
