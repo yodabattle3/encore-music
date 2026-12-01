@@ -257,8 +257,8 @@ private fun YouTubeSetup() {
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         ) { Text("Connect YouTube Music") }
         Text(
-            "While your Google Cloud app is in \"Testing\", Google signs you out after 7 days. To stay signed in, press \"Publish app\" " +
-                "under Audience (you'll see an \"unverified app\" notice when connecting; that's expected for a personal app).",
+            "If Google says \"Access blocked\", add the Google account you sign in with under Audience → Test users. " +
+                "While the app is in \"Testing\", Google asks you to reconnect every 7 days.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
