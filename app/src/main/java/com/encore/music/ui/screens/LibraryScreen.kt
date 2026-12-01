@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -114,6 +115,13 @@ fun LibraryScreen() {
                         "Spotify", spotifyUser?.let { "Connected as $it" } ?: "Connect to browse and control Spotify",
                         gradient = listOf(Color(0xFF1B5E20), Color(0xFF43A047)), icon = Icons.Rounded.Cloud,
                     ) { ui.openSpotify() }
+                }
+                item {
+                    val ytUser by app.youtube.user.collectAsState()
+                    LibraryEntry(
+                        "YouTube Music", ytUser?.let { "Connected as $it" } ?: "Connect to see your playlists and liked songs",
+                        gradient = listOf(Color(0xFFB71C1C), Color(0xFFFF5252)), icon = Icons.Rounded.PlayCircle,
+                    ) { ui.openYouTube() }
                 }
                 item {
                     LibraryEntry("Import a playlist", "From Spotify, YouTube Music or a song list", gradient = listOf(Color(0xFF455A64), Color(0xFF90A4AE)), icon = Icons.Rounded.Link) {

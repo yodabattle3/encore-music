@@ -65,6 +65,8 @@ class UiActions(
     fun openSearch() = go("search")
     fun openSpotify() = go("spotify")
     fun openSpotifyPlaylist(id: String) = go("spotify/playlist/${Uri.encode(id)}")
+    fun openYouTube() = go("youtube")
+    fun openYouTubePlaylist(id: String) = go("youtube/playlist/${Uri.encode(id)}")
     fun openImport(link: String = "") = go("import?link=${Uri.encode(link)}")
 }
 

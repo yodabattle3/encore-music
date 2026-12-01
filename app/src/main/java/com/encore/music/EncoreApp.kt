@@ -6,6 +6,7 @@ import com.encore.music.data.Downloads
 import com.encore.music.data.Library
 import com.encore.music.data.LocalMusic
 import com.encore.music.data.Spotify
+import com.encore.music.data.YouTube
 import com.encore.music.data.Track
 import com.encore.music.playback.AudioEffects
 import com.encore.music.playback.MediaItems
@@ -28,6 +29,8 @@ class EncoreApp : Application() {
         private set
     lateinit var spotify: Spotify
         private set
+    lateinit var youtube: YouTube
+        private set
     val effects = AudioEffects()
 
     private val _localTracks = MutableStateFlow<List<Track>?>(null)
@@ -40,6 +43,7 @@ class EncoreApp : Application() {
         downloads = Downloads(this, library, appScope)
         player = PlayerConnection(this)
         spotify = Spotify(this, library)
+        youtube = YouTube(this, library)
         refreshLocal()
     }
 

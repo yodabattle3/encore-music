@@ -13,8 +13,21 @@ android {
         applicationId = "com.encore.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // Each GitHub Actions build gets a higher version so it installs as an update.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "1.1.$build"
+    }
+
+    signingConfigs {
+        // A fixed, non-secret debug key (password "android"), so every build can update the
+        // previously installed app instead of needing an uninstall.
+        getByName("debug") {
+            storeFile = file("encore-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

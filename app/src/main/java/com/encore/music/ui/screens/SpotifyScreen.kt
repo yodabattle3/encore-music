@@ -77,13 +77,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.encore.music.EncoreApp
 import com.encore.music.data.Importer
-import com.encore.music.data.LyricsApi
 import com.encore.music.data.SongRef
 import com.encore.music.data.Spotify
 import com.encore.music.data.SpotifyNowPlaying
@@ -100,7 +97,7 @@ import com.encore.music.ui.components.LoadingState
 import com.encore.music.ui.components.MessageState
 import com.encore.music.ui.formatDuration
 import com.encore.music.ui.friendlyError
-import com.encore.music.ui.player.LyricsLines
+import com.encore.music.ui.player.LyricsDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -319,7 +316,7 @@ private fun SpotifyConnected(spotify: Spotify) {
 
     if (showLyrics) {
         nowPlaying?.track?.let { t ->
-            SpotifyLyricsDialog(t, position, onSeek = { ms -> scope.launch { spotify.seek(ms); delay(300); refresh++ } }, onDismiss = { showLyrics = false })
+            LyricsDialog(t.asLookupTrack(), position, onSeek = { ms -> scope.launch { spotify.seek(ms); delay(300); refresh++ } }, onDismiss = { showLyrics = false })
         }
     }
 }
@@ -362,43 +359,6 @@ private fun NowPlayingCard(
                 IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, "Next") }
                 Spacer(Modifier.weight(1f))
                 Text(formatDuration(track.durationMs), style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpotifyLyricsDialog(track: SpotifyTrack, positionMs: Long, onSeek: (Long) -> Unit, onDismiss: () -> Unit) {
-    val lyrics by produceState<Load<com.encore.music.data.Lyrics?>>(Load.Loading, track.id) {
-        value = Load.Loading
-        value = runCatching { LyricsApi.find(track.asLookupTrack()) }.fold({ Load.Ok(it) }, { Load.Err(friendlyError(it)) })
-    }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.KeyboardArrowDown, "Close lyrics") }
-                    Column(Modifier.weight(1f)) {
-                        Text(track.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artists, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    }
-                }
-                when (val l = lyrics) {
-                    Load.Loading -> LoadingState()
-                    is Load.Err -> MessageState(Icons.Rounded.MusicOff, "Couldn't load lyrics", body = l.message)
-                    is Load.Ok -> {
-                        val v = l.value
-                        when {
-                            v == null -> MessageState(Icons.Rounded.Lyrics, "No lyrics found for this song")
-                            v.instrumental -> MessageState(Icons.Rounded.MusicOff, "♪ Instrumental ♪")
-                            v.synced != null -> LyricsLines(v.synced, positionMs, onSeek)
-                            else -> Text(
-                                v.plain.orEmpty(), style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                            )
-                        }
-                    }
-                }
             }
         }
     }

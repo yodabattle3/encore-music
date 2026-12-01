@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -129,13 +130,20 @@ fun SettingsScreen() {
             val spotifyUser by app.spotify.user.collectAsState()
             Link("Spotify", spotifyUser?.let { "Connected as $it" } ?: "Not connected", Icons.Rounded.Cloud) { ui.openSpotify() }
         }
+        item {
+            val ytUser by app.youtube.user.collectAsState()
+            Link("YouTube Music", ytUser?.let { "Connected as $it" } ?: "Not connected", Icons.Rounded.PlayCircle) { ui.openYouTube() }
+        }
+        if (app.youtube.isConnected) {
+            item { Link("Disconnect YouTube Music", "Removes the sign-in token from this phone", Icons.Rounded.LinkOff) { confirm = "ytdisconnect" } }
+        }
         if (app.spotify.isConnected) {
             item { Link("Disconnect Spotify", "Removes the sign-in token from this phone", Icons.Rounded.LinkOff) { confirm = "spotify" } }
         }
         item {
             Link(
                 "YouTube API key",
-                if (s.youtubeApiKey.isBlank()) "Needed only to import YouTube Music playlists" else "Added ✓",
+                if (s.youtubeApiKey.isBlank()) "Optional: import public playlists without signing in" else "Added ✓",
                 Icons.Rounded.Key,
             ) { confirm = "youtube" }
         }
@@ -170,6 +178,9 @@ fun SettingsScreen() {
         }
         "spotify" -> ConfirmDialog("Disconnect Spotify?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
             app.spotify.disconnect()
+        }
+        "ytdisconnect" -> ConfirmDialog("Disconnect YouTube Music?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
+            app.youtube.disconnect()
         }
         "youtube" -> YouTubeKeyDialog(s.youtubeApiKey, onDismiss = { confirm = null }) { key ->
             set { it.copy(youtubeApiKey = key.trim()) }

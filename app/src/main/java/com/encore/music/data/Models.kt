@@ -128,6 +128,9 @@ data class AppSettings(
     val spotifyClientId: String = "",
     /** User's own YouTube Data API key, used only for importing playlists. */
     val youtubeApiKey: String = "",
+    /** OAuth client ("TVs and Limited Input devices") from the user's own Google Cloud project. */
+    val ytClientId: String = "",
+    val ytClientSecret: String = "",
 )
 
 @Serializable

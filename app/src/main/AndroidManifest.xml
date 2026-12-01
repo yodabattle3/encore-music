@@ -41,6 +41,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Optional: lets Encore show lyrics and controls for music playing in other apps (e.g. YouTube Music). -->
+        <service
+            android:name=".playback.MediaListener"
+            android:exported="true"
+            android:label="Encore lyrics &amp; controls"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"

@@ -17,6 +17,8 @@ sealed interface ImportSource {
     data class SpotifyPlaylist(val id: String) : ImportSource
     data class SpotifyAlbum(val id: String) : ImportSource
     data class YouTubePlaylist(val id: String) : ImportSource
+    data object YouTubeLiked : ImportSource
+    data object SpotifyLiked : ImportSource
 }
 
 /**
@@ -29,6 +31,8 @@ object Importer {
 
     fun parseLink(text: String): ImportSource? {
         val t = text.trim()
+        if (t == "youtube:liked") return ImportSource.YouTubeLiked
+        if (t == "spotify:liked") return ImportSource.SpotifyLiked
         spotifyRegex.find(t)?.let { m ->
             val id = m.groupValues[2]
             return if (m.groupValues[1] == "album") ImportSource.SpotifyAlbum(id) else ImportSource.SpotifyPlaylist(id)
@@ -50,13 +54,28 @@ object Importer {
                 val name = spotify.playlist(source.id)?.name ?: "Spotify playlist"
                 name to spotify.playlistTracks(source.id).map { SongRef(it.name, it.artists.substringBefore(","), it.durationMs) }
             }
+            ImportSource.SpotifyLiked ->
+                "Liked on Spotify" to spotify.likedTracks().map { SongRef(it.name, it.artists.substringBefore(","), it.durationMs) }
             else -> throw IllegalArgumentException("Not a Spotify link")
         }
     }
 
-    /** Reads a YouTube / YouTube Music playlist with the official YouTube Data API. */
-    suspend fun fromYouTube(apiKey: String, listId: String): Pair<String, List<SongRef>> {
-        if (apiKey.isBlank()) throw IllegalStateException("Add a YouTube API key in Settings to import YouTube Music playlists.")
+    /** Liked music from the signed-in YouTube / YouTube Music account. */
+    suspend fun fromYouTubeLiked(youtube: YouTube): Pair<String, List<SongRef>> {
+        if (!youtube.isConnected) throw IllegalStateException("Sign in to YouTube Music first (Library → YouTube Music).")
+        return "Liked on YouTube Music" to youtube.likedVideos().filter { it.isMusic }.map { it.song }
+    }
+
+    /**
+     * Reads a YouTube / YouTube Music playlist with the official YouTube Data API: through the
+     * signed-in account when available (private playlists work), otherwise with an API key.
+     */
+    suspend fun fromYouTube(youtube: YouTube, apiKey: String, listId: String): Pair<String, List<SongRef>> {
+        if (youtube.isConnected) {
+            val name = runCatching { youtube.playlistTitle(listId) }.getOrNull() ?: "YouTube playlist"
+            return name to youtube.playlistVideos(listId).map { it.song }
+        }
+        if (apiKey.isBlank()) throw IllegalStateException("Sign in to YouTube Music (Library → YouTube Music) or add a YouTube API key in Settings.")
         val key = Net.enc(apiKey.trim())
         val base = "https://www.googleapis.com/youtube/v3"
         val title = runCatching {
@@ -82,7 +101,7 @@ object Importer {
         return title to refs
     }
 
-    private fun youtubeRef(videoTitle: String, channel: String): SongRef = when {
+    fun youtubeRef(videoTitle: String, channel: String): SongRef = when {
         // YouTube Music's auto-generated uploads come from "<Artist> - Topic" channels.
         channel.endsWith(" - Topic") -> SongRef(videoTitle, channel.removeSuffix(" - Topic"))
         videoTitle.contains(" - ") -> SongRef(videoTitle.substringAfter(" - "), videoTitle.substringBefore(" - "))

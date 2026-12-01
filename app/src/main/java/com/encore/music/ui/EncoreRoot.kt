@@ -63,6 +63,8 @@ import com.encore.music.ui.screens.SettingsScreen
 import com.encore.music.ui.screens.SpotifyPlaylistScreen
 import com.encore.music.ui.screens.SpotifyScreen
 import com.encore.music.ui.screens.StatsScreen
+import com.encore.music.ui.screens.YouTubePlaylistScreen
+import com.encore.music.ui.screens.YouTubeScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
@@ -168,6 +170,8 @@ fun EncoreRoot(app: EncoreApp) {
                     composable("local/artist/{name}") { LocalGroupScreen(artist = it.arguments?.getString("name").orEmpty()) }
                     composable("local/album/{name}") { LocalGroupScreen(album = it.arguments?.getString("name").orEmpty()) }
                     composable("spotify") { SpotifyScreen() }
+                    composable("youtube") { YouTubeScreen() }
+                    composable("youtube/playlist/{id}") { YouTubePlaylistScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("spotify/playlist/{id}") { SpotifyPlaylistScreen(it.arguments?.getString("id").orEmpty()) }
                     composable(
                         "import?link={link}",

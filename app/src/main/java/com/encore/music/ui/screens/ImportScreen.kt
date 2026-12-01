@@ -85,7 +85,12 @@ class ImportViewModel(private val app: EncoreApp) : ViewModel() {
             when (source) {
                 is ImportSource.YouTubePlaylist -> {
                     _phase.value = ImportPhase.Reading("Reading the YouTube playlist…")
-                    val (name, refs) = Importer.fromYouTube(app.library.settings.value.youtubeApiKey, source.id)
+                    val (name, refs) = Importer.fromYouTube(app.youtube, app.library.settings.value.youtubeApiKey, source.id)
+                    matchAndSave(name, refs, "YouTube Music")
+                }
+                ImportSource.YouTubeLiked -> {
+                    _phase.value = ImportPhase.Reading("Reading your liked songs on YouTube Music…")
+                    val (name, refs) = Importer.fromYouTubeLiked(app.youtube)
                     matchAndSave(name, refs, "YouTube Music")
                 }
                 else -> {
@@ -115,7 +120,11 @@ class ImportViewModel(private val app: EncoreApp) : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 _phase.value = ImportPhase.Failed(
-                    if (e is IllegalStateException || e is com.encore.music.data.SpotifyException) e.message ?: "Import failed" else friendlyError(e),
+                    if (e is IllegalStateException || e is com.encore.music.data.SpotifyException || e is com.encore.music.data.YouTubeException) {
+                        e.message ?: "Import failed"
+                    } else {
+                        friendlyError(e)
+                    },
                 )
             }
         }
@@ -227,7 +236,13 @@ fun ImportScreen(initialLink: String) {
                         append("Spotify: ")
                         append(if (app.spotify.isConnected) "connected ✓" else "connect it first from Library → Spotify")
                         append("\nYouTube Music: ")
-                        append(if (settings.youtubeApiKey.isNotBlank()) "API key added ✓" else "add a free API key in Settings → YouTube API key")
+                        append(
+                            when {
+                                app.youtube.isConnected -> "signed in ✓ (private playlists work too)"
+                                settings.youtubeApiKey.isNotBlank() -> "API key added ✓ (public playlists only)"
+                                else -> "sign in from Library → YouTube Music"
+                            },
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),

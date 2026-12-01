@@ -18,9 +18,15 @@ Encore never pulls audio out of Spotify or YouTube (their terms forbid it). Inst
   Encore controls like a remote (needs Spotify Premium). The now-playing card shows synced lyrics for what Spotify is playing.
   Setup: create an app at developer.spotify.com/dashboard, add the redirect URI `encore-music://spotify-callback`,
   tick "Web API", and paste the Client ID into Encore.
+- **YouTube Music connection** (Library → YouTube Music): sign in with Google (you approve a short code at
+  google.com/device) to see your YouTube Music playlists and liked songs, search YouTube Music, open songs in the
+  YouTube Music app, and import them into Encore. Uses the official YouTube Data API with read-only access; needs a free
+  Google Cloud "TVs and Limited Input devices" OAuth client (the app walks you through it). With notification access
+  allowed, Encore also shows synced lyrics and play/skip controls for whatever the YouTube Music app is playing.
 - **Playlist import** (Library → Import a playlist): paste a Spotify or YouTube Music playlist link, or a plain list of
   songs. Encore matches each song to your phone's files or a free Audius track and saves the playlist. Songs not found
-  are listed. YouTube links need a free YouTube Data API v3 key (Settings → YouTube API key).
+  are listed. YouTube links work when signed in to YouTube Music (private playlists too), or with a free YouTube Data API
+  v3 key for public playlists (Settings → YouTube API key).
 
 ## Features
 **From Spotify:** Liked songs, playlists with collage covers, recommended songs inside playlists, follow artists,
