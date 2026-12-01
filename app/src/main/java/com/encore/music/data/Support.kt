@@ -40,8 +40,7 @@ class Support(context: Context, private val library: Library) {
          * GitHub Sponsors, Cash App…). While this list is empty the prompt and the Settings entry stay hidden.
          */
         val LINKS: List<SupportLink> = listOf(
-            // SupportLink("Ko-fi", "https://ko-fi.com/your-name"),
-            // SupportLink("PayPal", "https://paypal.me/your-name"),
+            SupportLink("Cash App · \$yodabattle33", "https://cash.app/\$yodabattle33"),
         )
 
         private const val MIN_OPENS = 5
