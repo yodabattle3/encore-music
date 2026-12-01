@@ -150,6 +150,9 @@ class YouTubeSignInViewModel(private val app: EncoreApp) : ViewModel() {
                 app.player.toast("Connected to YouTube as $name")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: java.io.IOException) {
+                _error.value = "Couldn't reach Google from Encore (${e.message ?: "network error"}). " +
+                    "Open Settings → Connection check to see what's blocked."
             } catch (e: Exception) {
                 _error.value = e.message ?: "Sign-in failed"
             } finally {

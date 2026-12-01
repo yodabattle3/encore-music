@@ -156,3 +156,56 @@ fun SupportDialog(onDismiss: () -> Unit, fromSettings: Boolean = false) {
         },
     )
 }
+
+/** Shows which services Encore can reach, with a plain-language summary. */
+@Composable
+fun ConnectionCheckDialog(onDismiss: () -> Unit) {
+    var run by remember { mutableStateOf(0) }
+    val results by androidx.compose.runtime.produceState<List<com.encore.music.data.HostCheck>?>(null, run) {
+        value = null
+        value = com.encore.music.data.Diagnostics.run()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Connection check") },
+        text = {
+            val list = results
+            if (list == null) {
+                Column {
+                    Text("Testing Encore's connection to each service…")
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            } else {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val ok = list.count { it.reachable }
+                    Text(
+                        when {
+                            ok == list.size -> "Everything is reachable. If something still fails, try again in a minute."
+                            ok == 0 -> "Encore can't reach the internet at all. Check Settings → Apps → Encore → Mobile data / Wi-Fi " +
+                                "(allow both), and turn off any VPN, ad-blocker or parental-control app for a moment."
+                            else -> "Some services are blocked on this connection. That's usually a school, work or carrier filter, " +
+                                "or a DNS / ad-blocker setting. Try another Wi-Fi or mobile data."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    list.forEach { c ->
+                        Column {
+                            Text(
+                                (if (c.reachable) "✓ " else "✗ ") + c.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (c.reachable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                "${c.host} • phone DNS ${if (c.phoneDns) "✓" else "✗"} • backup DNS ${if (c.secureDns) "✓" else "✗"}\n${c.result}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(enabled = results != null, onClick = { run++ }) { Text("Run again") } },
+    )
+}

@@ -1,6 +1,9 @@
 package com.encore.music
 
 import android.app.Application
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import com.encore.music.data.Net
 import androidx.media3.common.MediaItem
 import com.encore.music.data.Downloads
 import com.encore.music.data.Library
@@ -21,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class EncoreApp : Application() {
+class EncoreApp : Application(), ImageLoaderFactory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var library: Library
         private set
@@ -54,6 +57,10 @@ class EncoreApp : Application() {
         support = Support(this, library)
         refreshLocal()
     }
+
+    /** Images load through the same client, so they also get the DNS fallback. */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this).okHttpClient(Net.client).crossfade(true).build()
 
     fun refreshLocal() {
         if (!LocalMusic.hasPermission(this)) return

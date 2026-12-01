@@ -14,9 +14,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import okhttp3.Request
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.IOException
 
 /** Saves streamable tracks to app storage so they play offline. */
 class Downloads(context: Context, private val library: Library, private val scope: CoroutineScope) {
@@ -44,15 +44,11 @@ class Downloads(context: Context, private val library: Library, private val scop
                 val target = File(dir, track.id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".mp3")
                 val tmp = File(dir, target.name + ".part")
                 val ok = runCatching {
-                    val conn = (URL(track.streamUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 30_000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", Net.USER_AGENT)
-                    }
-                    try {
-                        val total = conn.contentLengthLong
-                        conn.inputStream.use { input ->
+                    Net.client.newCall(Request.Builder().url(track.streamUrl).build()).execute().use { res ->
+                        if (!res.isSuccessful) throw IOException("HTTP ${res.code}")
+                        val body = res.body ?: throw IOException("Empty response")
+                        val total = body.contentLength()
+                        body.byteStream().use { input ->
                             tmp.outputStream().use { output ->
                                 val buf = ByteArray(64 * 1024)
                                 var done = 0L
@@ -70,8 +66,6 @@ class Downloads(context: Context, private val library: Library, private val scop
                                 }
                             }
                         }
-                    } finally {
-                        conn.disconnect()
                     }
                     isActive && tmp.length() > 0 && tmp.renameTo(target)
                 }.getOrDefault(false)

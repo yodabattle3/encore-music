@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import java.io.IOException
 
 data class YtPlaylist(
     val id: String,
@@ -66,10 +67,7 @@ class YouTube(context: Context, private val library: Library) {
 
     suspend fun startSignIn(): DeviceCode {
         if (clientId.isBlank() || clientSecret.isBlank()) throw YouTubeException("Paste your Client ID and Client secret first.")
-        val res = Net.request(
-            "POST", "https://oauth2.googleapis.com/device/code",
-            body = Net.form("client_id" to clientId, "scope" to SCOPE), contentType = FORM,
-        )
+        val res = postForm(DEVICE_URLS, Net.form("client_id" to clientId, "scope" to SCOPE))
         val o = parse(res.body)
         if (!res.ok || o == null) throw YouTubeException(googleError(o, res.code))
         return DeviceCode(
@@ -86,16 +84,19 @@ class YouTube(context: Context, private val library: Library) {
         var interval = code.intervalSec.coerceAtLeast(5)
         while (System.currentTimeMillis() < code.expiresAt) {
             delay(interval * 1000L)
-            val res = Net.request(
-                "POST", TOKEN_URL,
-                body = Net.form(
-                    "client_id" to clientId,
-                    "client_secret" to clientSecret,
-                    "device_code" to code.deviceCode,
-                    "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
-                ),
-                contentType = FORM,
-            )
+            val res = try {
+                postForm(
+                    TOKEN_URLS,
+                    Net.form(
+                        "client_id" to clientId,
+                        "client_secret" to clientSecret,
+                        "device_code" to code.deviceCode,
+                        "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
+                    ),
+                )
+            } catch (e: IOException) {
+                continue // Brief network drop while the user approves; try again next round.
+            }
             val o = parse(res.body)
             if (res.ok && o != null) {
                 saveTokens(o)
@@ -121,6 +122,19 @@ class YouTube(context: Context, private val library: Library) {
     fun disconnect() {
         prefs.edit().clear().apply()
         _user.value = null
+    }
+
+    /** Posts to Google's main sign-in server, falling back to its older accounts.google.com address. */
+    private suspend fun postForm(urls: List<String>, body: String): Net.Result {
+        var last: IOException? = null
+        for (url in urls) {
+            try {
+                return Net.request("POST", url, body = body, contentType = FORM)
+            } catch (e: IOException) {
+                last = e
+            }
+        }
+        throw last ?: IOException("Network error")
     }
 
     private fun parse(body: String): JsonObject? = runCatching { Net.json.parseToJsonElement(body).asObj() }.getOrNull()
@@ -152,10 +166,9 @@ class YouTube(context: Context, private val library: Library) {
         val token = prefs.getString(KEY_ACCESS, null)
         if (token != null && System.currentTimeMillis() < prefs.getLong(KEY_EXPIRES, 0)) return@withLock token
         val refresh = prefs.getString(KEY_REFRESH, null) ?: throw YouTubeException("Not signed in to YouTube.")
-        val res = Net.request(
-            "POST", TOKEN_URL,
-            body = Net.form("client_id" to clientId, "client_secret" to clientSecret, "refresh_token" to refresh, "grant_type" to "refresh_token"),
-            contentType = FORM,
+        val res = postForm(
+            TOKEN_URLS,
+            Net.form("client_id" to clientId, "client_secret" to clientSecret, "refresh_token" to refresh, "grant_type" to "refresh_token"),
         )
         val o = parse(res.body)
         if (!res.ok || o == null) {
@@ -290,7 +303,8 @@ class YouTube(context: Context, private val library: Library) {
 
     companion object {
         private const val SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
-        private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
+        private val DEVICE_URLS = listOf("https://oauth2.googleapis.com/device/code", "https://accounts.google.com/o/oauth2/device/code")
+        private val TOKEN_URLS = listOf("https://oauth2.googleapis.com/token", "https://accounts.google.com/o/oauth2/token")
         private const val API = "https://www.googleapis.com/youtube/v3"
         private const val FORM = "application/x-www-form-urlencoded"
         private const val KEY_ACCESS = "access"

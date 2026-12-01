@@ -12,10 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class UpdateInfo(
     val build: Int,
@@ -88,16 +87,11 @@ class Updater(private val context: Context) {
         val target = File(dir, "encore-${info.build}.apk")
         _progress.value = 0f
         try {
-            val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", Net.USER_AGENT)
-            }
-            try {
-                if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
-                val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
-                conn.inputStream.use { input ->
+            Net.client.newCall(Request.Builder().url(info.apkUrl).build()).execute().use { res ->
+                if (!res.isSuccessful) throw IOException("HTTP ${res.code}")
+                val body = res.body ?: throw IOException("Empty response")
+                val total = body.contentLength().takeIf { it > 0 } ?: info.sizeBytes
+                body.byteStream().use { input ->
                     target.outputStream().use { output ->
                         val buf = ByteArray(64 * 1024)
                         var done = 0L
@@ -110,8 +104,6 @@ class Updater(private val context: Context) {
                         }
                     }
                 }
-            } finally {
-                conn.disconnect()
             }
             target
         } catch (e: Exception) {

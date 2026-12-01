@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.encore.music.data.AppSettings
 import com.encore.music.data.Support
+import com.encore.music.ui.components.ConnectionCheckDialog
 import com.encore.music.ui.components.SupportDialog
 import com.encore.music.ui.components.UpdateDialog
 import kotlinx.coroutines.launch
@@ -190,6 +192,9 @@ fun SettingsScreen() {
             item { Toggle("Show support reminders", "An occasional popup, at most once a month", s.supportPrompts) { v -> set { it.copy(supportPrompts = v) } } }
         }
 
+        item { Group("Help") }
+        item { Link("Connection check", "See which services Encore can reach on this network", Icons.Rounded.NetworkCheck) { confirm = "netcheck" } }
+
         item { Group("About") }
         item {
             Column(Modifier.padding(16.dp)) {
@@ -212,6 +217,7 @@ fun SettingsScreen() {
             app.spotify.disconnect()
         }
         "update" -> updateInfo?.let { UpdateDialog(it, onDismiss = { confirm = null }) }
+        "netcheck" -> ConnectionCheckDialog(onDismiss = { confirm = null })
         "support" -> SupportDialog(onDismiss = { confirm = null }, fromSettings = true)
         "ytdisconnect" -> ConfirmDialog("Disconnect YouTube Music?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
             app.youtube.disconnect()

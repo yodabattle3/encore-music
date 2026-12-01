@@ -15,7 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -62,11 +62,8 @@ class PlaybackService : MediaSessionService() {
         app = application as EncoreApp
         val settings = app.library.settings.value
 
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(Net.USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
+        // Shared OkHttp client: falls back to secure DNS when the phone's DNS fails.
+        val http = OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT)
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(
