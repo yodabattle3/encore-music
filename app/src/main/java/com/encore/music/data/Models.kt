@@ -124,6 +124,10 @@ data class AppSettings(
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val saveHistory: Boolean = true,
+    /** Client ID of the user's own Spotify developer app (public value, PKCE flow). */
+    val spotifyClientId: String = "",
+    /** User's own YouTube Data API key, used only for importing playlists. */
+    val youtubeApiKey: String = "",
 )
 
 @Serializable

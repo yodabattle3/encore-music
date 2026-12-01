@@ -18,11 +18,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +124,23 @@ fun SettingsScreen() {
             }
         }
 
+        item { Group("Connected services") }
+        item {
+            val spotifyUser by app.spotify.user.collectAsState()
+            Link("Spotify", spotifyUser?.let { "Connected as $it" } ?: "Not connected", Icons.Rounded.Cloud) { ui.openSpotify() }
+        }
+        if (app.spotify.isConnected) {
+            item { Link("Disconnect Spotify", "Removes the sign-in token from this phone", Icons.Rounded.LinkOff) { confirm = "spotify" } }
+        }
+        item {
+            Link(
+                "YouTube API key",
+                if (s.youtubeApiKey.isBlank()) "Needed only to import YouTube Music playlists" else "Added ✓",
+                Icons.Rounded.Key,
+            ) { confirm = "youtube" }
+        }
+        item { Link("Import a playlist", "From Spotify, YouTube Music or a song list", Icons.Rounded.Link) { ui.openImport() } }
+
         item { Group("Library & privacy") }
         item { Toggle("Save listening history", "Powers Quick picks, Recap and recommendations. Stays on this phone.", s.saveHistory) { v -> set { it.copy(saveHistory = v) } } }
         item { Link("Clear listening history", "${library.history.size} plays recorded", Icons.Rounded.Refresh) { confirm = "history" } }
@@ -145,6 +168,12 @@ fun SettingsScreen() {
         "history" -> ConfirmDialog("Clear listening history?", "Your Recap, Quick picks and Most played will start fresh.", onDismiss = { confirm = null }) {
             app.library.clearHistory()
         }
+        "spotify" -> ConfirmDialog("Disconnect Spotify?", "You can connect again any time.", onDismiss = { confirm = null }, confirmLabel = "Disconnect") {
+            app.spotify.disconnect()
+        }
+        "youtube" -> YouTubeKeyDialog(s.youtubeApiKey, onDismiss = { confirm = null }) { key ->
+            set { it.copy(youtubeApiKey = key.trim()) }
+        }
         "downloads" -> ConfirmDialog("Remove all downloads?", "The songs stay in your library but will stream again.", onDismiss = { confirm = null }) {
             app.downloads.removeAll()
         }
@@ -152,12 +181,43 @@ fun SettingsScreen() {
 }
 
 @Composable
-private fun ConfirmDialog(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun YouTubeKeyDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var key by remember { mutableStateOf(current) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("YouTube API key") },
+        text = {
+            Column {
+                Text(
+                    "Lets Encore read the song list of a YouTube or YouTube Music playlist (it never plays YouTube audio).\n\n" +
+                        "1. Open the Google Cloud console and create a project.\n" +
+                        "2. Enable \"YouTube Data API v3\".\n" +
+                        "3. Go to Credentials → Create credentials → API key, and paste it here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://console.cloud.google.com/apis/library/youtube.googleapis.com")),
+                        )
+                    }
+                }) { Text("Open Google Cloud console") }
+                OutlinedTextField(key, { key = it }, label = { Text("API key") }, singleLine = true)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(key); onDismiss() }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(title: String, body: String, onDismiss: () -> Unit, confirmLabel: String = "Clear", onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Clear") } },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -27,7 +27,9 @@ import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
@@ -106,6 +108,18 @@ fun LibraryScreen() {
                 ) { ui.openCollection("local") }
             }
             if (chip == 0) {
+                item {
+                    val spotifyUser by app.spotify.user.collectAsState()
+                    LibraryEntry(
+                        "Spotify", spotifyUser?.let { "Connected as $it" } ?: "Connect to browse and control Spotify",
+                        gradient = listOf(Color(0xFF1B5E20), Color(0xFF43A047)), icon = Icons.Rounded.Cloud,
+                    ) { ui.openSpotify() }
+                }
+                item {
+                    LibraryEntry("Import a playlist", "From Spotify, YouTube Music or a song list", gradient = listOf(Color(0xFF455A64), Color(0xFF90A4AE)), icon = Icons.Rounded.Link) {
+                        ui.openImport()
+                    }
+                }
                 item {
                     LibraryEntry("Recently played", "Pick up where you left off", gradient = listOf(Color(0xFF5E35B1), Color(0xFF00ACC1)), icon = Icons.Rounded.History) {
                         ui.openCollection("recent")

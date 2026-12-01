@@ -44,6 +44,44 @@ object Net {
 
     suspend fun getJson(url: String): JsonElement = json.parseToJsonElement(get(url))
 
+    data class Result(val code: Int, val body: String) {
+        val ok: Boolean get() = code in 200..299
+    }
+
+    /** General request that returns the status code and body instead of throwing on HTTP errors. */
+    suspend fun request(
+        method: String,
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null,
+        contentType: String = "application/json",
+    ): Result = withContext(Dispatchers.IO) {
+        val payload = body ?: if (method == "PUT" || method == "POST") "" else null
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+            headers.forEach { (k, v) -> setRequestProperty(k, v) }
+            if (payload != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", contentType)
+            }
+        }
+        try {
+            if (payload != null) conn.outputStream.use { it.write(payload.toByteArray()) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            Result(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun form(vararg pairs: Pair<String, String>): String =
+        pairs.joinToString("&") { "${enc(it.first)}=${enc(it.second)}" }
+
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 }
 

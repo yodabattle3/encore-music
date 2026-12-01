@@ -63,6 +63,9 @@ class UiActions(
     fun openSettings() = go("settings")
     fun openEqualizer() = go("equalizer")
     fun openSearch() = go("search")
+    fun openSpotify() = go("spotify")
+    fun openSpotifyPlaylist(id: String) = go("spotify/playlist/${Uri.encode(id)}")
+    fun openImport(link: String = "") = go("import?link=${Uri.encode(link)}")
 }
 
 val LocalActions = staticCompositionLocalOf<UiActions> { error("UiActions not provided") }

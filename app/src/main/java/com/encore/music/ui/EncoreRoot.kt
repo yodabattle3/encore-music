@@ -39,6 +39,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.encore.music.EncoreApp
 import com.encore.music.data.Track
 import com.encore.music.ui.components.AddToPlaylistDialog
@@ -50,6 +52,7 @@ import com.encore.music.ui.screens.BrowseScreen
 import com.encore.music.ui.screens.CollectionScreen
 import com.encore.music.ui.screens.EqualizerScreen
 import com.encore.music.ui.screens.HomeScreen
+import com.encore.music.ui.screens.ImportScreen
 import com.encore.music.ui.screens.LibraryScreen
 import com.encore.music.ui.screens.LocalGroupScreen
 import com.encore.music.ui.screens.PlaylistScreen
@@ -57,6 +60,8 @@ import com.encore.music.ui.screens.RadioScreen
 import com.encore.music.ui.screens.RemotePlaylistScreen
 import com.encore.music.ui.screens.SearchScreen
 import com.encore.music.ui.screens.SettingsScreen
+import com.encore.music.ui.screens.SpotifyPlaylistScreen
+import com.encore.music.ui.screens.SpotifyScreen
 import com.encore.music.ui.screens.StatsScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -162,6 +167,12 @@ fun EncoreRoot(app: EncoreApp) {
                     composable("artist/{id}") { ArtistScreen(it.arguments?.getString("id").orEmpty()) }
                     composable("local/artist/{name}") { LocalGroupScreen(artist = it.arguments?.getString("name").orEmpty()) }
                     composable("local/album/{name}") { LocalGroupScreen(album = it.arguments?.getString("name").orEmpty()) }
+                    composable("spotify") { SpotifyScreen() }
+                    composable("spotify/playlist/{id}") { SpotifyPlaylistScreen(it.arguments?.getString("id").orEmpty()) }
+                    composable(
+                        "import?link={link}",
+                        arguments = listOf(navArgument("link") { type = NavType.StringType; defaultValue = "" }),
+                    ) { ImportScreen(it.arguments?.getString("link").orEmpty()) }
                     composable("browse/{type}/{value}") {
                         BrowseScreen(it.arguments?.getString("type") ?: "genre", it.arguments?.getString("value").orEmpty())
                     }

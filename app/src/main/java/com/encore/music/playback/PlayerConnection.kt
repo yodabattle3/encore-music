@@ -221,6 +221,10 @@ class PlayerConnection(private val app: EncoreApp) {
         }
     }
 
+    fun pause() {
+        controller?.pause()
+    }
+
     fun next() = withController { c ->
         if (c.hasNextMediaItem()) c.seekToNextMediaItem()
     }

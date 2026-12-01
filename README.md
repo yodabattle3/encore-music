@@ -10,7 +10,17 @@ Native Kotlin + Jetpack Compose + Media3 (ExoPlayer). No account, no ads, no tra
 | **radio-browser.info** | 40,000+ live internet radio stations |
 | **LRCLIB** | Free time-synced lyrics |
 
-Spotify and YouTube Music catalogs can't be streamed by third-party apps under their terms, so they aren't included.
+### Spotify and YouTube Music
+Encore never pulls audio out of Spotify or YouTube (their terms forbid it). Instead:
+
+- **Spotify connection** (Library → Spotify): sign in with your own free Spotify developer Client ID, then browse your
+  playlists, liked songs and Spotify search inside Encore. Tapping a song plays it in the official Spotify app, which
+  Encore controls like a remote (needs Spotify Premium). The now-playing card shows synced lyrics for what Spotify is playing.
+  Setup: create an app at developer.spotify.com/dashboard, add the redirect URI `encore-music://spotify-callback`,
+  tick "Web API", and paste the Client ID into Encore.
+- **Playlist import** (Library → Import a playlist): paste a Spotify or YouTube Music playlist link, or a plain list of
+  songs. Encore matches each song to your phone's files or a free Audius track and saves the playlist. Songs not found
+  are listed. YouTube links need a free YouTube Data API v3 key (Settings → YouTube API key).
 
 ## Features
 **From Spotify:** Liked songs, playlists with collage covers, recommended songs inside playlists, follow artists,

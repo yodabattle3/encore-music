@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import com.encore.music.data.LyricLine
 import com.encore.music.data.Lyrics
 import com.encore.music.data.LyricsApi
 import com.encore.music.data.Recommender
@@ -255,7 +256,13 @@ private fun SyncedLyrics(lyrics: Lyrics, playing: Boolean) {
     val app = LocalActions.current.app
     val lines = lyrics.synced.orEmpty()
     val progress by rememberProgress(app.player, playing, lines.size)
-    val current = lines.indexOfLast { it.timeMs <= progress.position + 250 }
+    LyricsLines(lines, progress.position, onSeek = { app.player.seekTo(it) })
+}
+
+/** Auto-scrolling synced lyrics; tap a line to jump there. Shared by Encore and Spotify playback. */
+@Composable
+fun LyricsLines(lines: List<LyricLine>, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val current = lines.indexOfLast { it.timeMs <= positionMs + 250 }
     val listState = rememberLazyListState()
     var userScrollAt by remember { mutableLongStateOf(0L) }
 
@@ -268,7 +275,7 @@ private fun SyncedLyrics(lyrics: Lyrics, playing: Boolean) {
         }
     }
 
-    LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(modifier, state = listState, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(lines) { i, line ->
             val active = i == current
             Text(
@@ -279,7 +286,7 @@ private fun SyncedLyrics(lyrics: Lyrics, playing: Boolean) {
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < current) 0.35f else 0.5f),
                 modifier = Modifier.fillMaxWidth().clickable {
                     userScrollAt = 0L
-                    app.player.seekTo(line.timeMs)
+                    onSeek(line.timeMs)
                 },
             )
         }
