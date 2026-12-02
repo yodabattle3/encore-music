@@ -19,13 +19,16 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.encore.music.EncoreApp
 import com.encore.music.MainActivity
 import com.encore.music.data.Net
@@ -43,6 +46,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -105,8 +110,10 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, LibraryCallback())
             .setSessionActivity(openApp)
             .build()
+        updateLikeButton()
 
         observeSettings()
+        observeLikes()
         startTicker()
         updateWidget()
     }
@@ -149,6 +156,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             flushListen()
             currentTrack = mediaItem?.let(MediaItems::track)
+            updateLikeButton()
             queueDirty = true
             maybeAutoplay()
         }
@@ -194,6 +202,35 @@ class PlaybackService : MediaLibraryService() {
                 app.effects.apply(s)
             }
         }
+    }
+
+    // ---- Like button on the lock screen, notification and in the car ----
+
+    private val likeCommand = SessionCommand(CMD_TOGGLE_LIKE, Bundle.EMPTY)
+
+    private fun observeLikes() {
+        scope.launch {
+            app.library.state.map { it.liked }.distinctUntilChanged().collect { updateLikeButton() }
+        }
+    }
+
+    /** Shows a heart next to the media controls, filled when the current song is liked. */
+    private fun updateLikeButton() {
+        val s = session ?: return
+        val track = player.currentMediaItem?.let(MediaItems::track)
+        val buttons: ImmutableList<CommandButton> = if (track == null || track.isLive) {
+            ImmutableList.of()
+        } else {
+            val liked = app.library.isLiked(track.id)
+            ImmutableList.of(
+                CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                    .setDisplayName(if (liked) "Unlike" else "Like")
+                    .setSessionCommand(likeCommand)
+                    .build(),
+            )
+        }
+        @Suppress("DEPRECATION")
+        s.setCustomLayout(buttons)
     }
 
     private fun startTicker() {
@@ -356,6 +393,27 @@ class PlaybackService : MediaLibraryService() {
     }.toMutableList()
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(likeCommand).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == CMD_TOGGLE_LIKE) {
+                player.currentMediaItem?.let(MediaItems::track)?.takeIf { !it.isLive }?.let { app.library.toggleLike(it) }
+                updateLikeButton()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            return super.onCustomCommand(session, controller, customCommand, args)
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -460,6 +518,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private companion object {
+        const val CMD_TOGGLE_LIKE = "com.encore.music.TOGGLE_LIKE"
         const val TICK_MS = 200L
         const val SLEEP_FADE_MS = 20_000L
     }

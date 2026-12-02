@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -101,6 +104,10 @@ fun TrackListScaffold(
 ) {
     val ui = LocalActions.current
     val app = ui.app
+    var filter by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableIntStateOf(0) }
+    // What's shown (and what Play / Shuffle play) follows the search box and sort order.
+    val shown = remember(tracks, filter, sort) { filterAndSort(tracks, filter, sort) }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,23 +129,84 @@ fun TrackListScaffold(
         }
         item {
             PlayShuffleButtons(
-                onPlay = { app.player.play(tracks, 0, queueTitle, shuffle = false) },
-                onShuffle = { app.player.play(tracks, 0, queueTitle, shuffle = true, randomStart = true) },
-                enabled = tracks.isNotEmpty(),
+                onPlay = { app.player.play(shown, 0, queueTitle, shuffle = false) },
+                onShuffle = { app.player.play(shown, 0, queueTitle, shuffle = true, randomStart = true) },
+                enabled = shown.isNotEmpty(),
             )
         }
         item { belowButtons() }
+        if (tracks.size >= 6) {
+            item { ListTools(filter, { filter = it }, sort, { sort = it }) }
+        }
         if (tracks.isEmpty()) item { empty() }
-        itemsIndexed(tracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
+        if (tracks.isNotEmpty() && shown.isEmpty()) {
+            item { MessageState(Icons.Rounded.MusicOff, "No songs match \"$filter\"") }
+        }
+        itemsIndexed(shown, key = { i, t -> "$i:${t.id}" }) { i, t ->
             TrackRow(
                 t,
-                onClick = { app.player.play(tracks, i, queueTitle) },
+                onClick = { app.player.play(shown, i, queueTitle) },
+                modifier = Modifier.animateItem(),
                 index = if (numbered) i + 1 else null,
                 subtitle = rowSubtitle?.invoke(t),
                 menuContext = menuContext(t),
             )
         }
         footer()
+    }
+}
+
+private val LIST_SORTS = listOf("Default order", "Title (A–Z)", "Artist (A–Z)", "Longest first", "Shortest first")
+
+private fun filterAndSort(tracks: List<Track>, filter: String, sort: Int): List<Track> {
+    val words = filter.trim().lowercase().split(' ').filter { it.isNotEmpty() }
+    val matching = if (words.isEmpty()) tracks else tracks.filter { t ->
+        val text = "${t.title} ${t.artist} ${t.album.orEmpty()}".lowercase()
+        words.all { it in text }
+    }
+    return when (sort) {
+        1 -> matching.sortedBy { it.title.lowercase() }
+        2 -> matching.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+        3 -> matching.sortedByDescending { it.durationMs }
+        4 -> matching.sortedBy { it.durationMs }
+        else -> matching
+    }
+}
+
+/** Search box and sort menu above a list of songs. */
+@Composable
+private fun ListTools(filter: String, onFilter: (String) -> Unit, sort: Int, onSort: (Int) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = filter,
+            onValueChange = onFilter,
+            modifier = Modifier.weight(1f),
+            placeholder = { Text("Find in this list") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = {
+                if (filter.isNotEmpty()) IconButton(onClick = { onFilter("") }) { Icon(Icons.Rounded.Close, "Clear") }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+        )
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Sort, "Sort",
+                    tint = if (sort != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                LIST_SORTS.forEachIndexed { i, label ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = { onSort(i); menu = false },
+                        trailingIcon = { if (i == sort) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) },
+                    )
+                }
+            }
+        }
     }
 }
 

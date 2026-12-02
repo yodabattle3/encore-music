@@ -24,7 +24,8 @@ class MainActivity : ComponentActivity() {
                 EncoreRoot(app)
             }
         }
-        handleIntent(intent)
+        // Only on a fresh start, so rotating the phone doesn't repeat a shortcut.
+        if (savedInstanceState == null) handleIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -35,6 +36,10 @@ class MainActivity : ComponentActivity() {
 
     /** Finishes Spotify sign-in when the browser redirects back to Encore. */
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == SHORTCUT_ACTION) {
+            app.pendingShortcut.value = intent.getStringExtra("target")
+            return
+        }
         val data = intent?.data ?: return
         if (!app.spotify.isCallback(data)) return
         intent.data = null
@@ -43,6 +48,11 @@ class MainActivity : ComponentActivity() {
                 .getOrElse { it.message ?: "Spotify sign-in failed" }
             app.player.toast(message)
         }
+    }
+
+    companion object {
+        /** Sent by the home-screen shortcuts in res/xml/shortcuts.xml. */
+        const val SHORTCUT_ACTION = "com.encore.music.SHORTCUT"
     }
 
     override fun onStart() {

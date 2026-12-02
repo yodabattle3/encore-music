@@ -71,7 +71,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
@@ -429,7 +431,11 @@ fun HeartButton(liked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modif
         }
     }
     val tint by animateColorAsState(if (liked) MaterialTheme.colorScheme.primary else idleTint, tween(250), label = "heart")
-    IconButton(onClick = onToggle, modifier = modifier) {
+    val haptic = LocalHapticFeedback.current
+    IconButton(onClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onToggle()
+    }, modifier = modifier) {
         Icon(
             if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             if (liked) "Unlike" else "Like",

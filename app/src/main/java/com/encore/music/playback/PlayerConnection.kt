@@ -225,6 +225,17 @@ class PlayerConnection(private val app: EncoreApp) {
         controller?.pause()
     }
 
+    /** Starts playing whatever is queued, without pausing if it's already playing. */
+    fun resume() = withController { c ->
+        if (c.mediaItemCount == 0 || c.isPlaying) return@withController
+        when (c.playbackState) {
+            Player.STATE_IDLE -> c.prepare()
+            Player.STATE_ENDED -> c.seekToDefaultPosition(0)
+            else -> Unit
+        }
+        c.play()
+    }
+
     fun next() = withController { c ->
         if (c.hasNextMediaItem()) c.seekToNextMediaItem()
     }

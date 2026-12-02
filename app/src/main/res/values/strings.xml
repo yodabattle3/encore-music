@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Encore</string>
     <string name="widget_description">See what\'s playing and control Encore from your home screen</string>
+    <string name="shortcut_liked">Shuffle liked</string>
+    <string name="shortcut_liked_long">Shuffle your liked songs</string>
+    <string name="shortcut_resume">Continue</string>
+    <string name="shortcut_resume_long">Continue listening</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_search_long">Search for music</string>
+    <string name="shortcut_youtube">YouTube Music</string>
+    <string name="shortcut_youtube_long">Your YouTube Music</string>
 </resources>

@@ -157,6 +157,36 @@ fun EncoreRoot(app: EncoreApp) {
         }
     }
 
+    // Home-screen shortcuts (long-press the Encore icon).
+    LaunchedEffect(Unit) {
+        app.pendingShortcut.collect { target ->
+            if (target == null) return@collect
+            app.pendingShortcut.value = null
+            when (target) {
+                "liked" -> {
+                    val lib = app.library.state.value
+                    val tracks = lib.liked.mapNotNull { lib.tracks[it] }
+                    if (tracks.isEmpty()) {
+                        app.player.toast("Like a few songs first, then this shuffles them")
+                    } else {
+                        app.player.play(tracks, 0, "Liked songs", shuffle = true, randomStart = true)
+                        playerOpen = true
+                    }
+                }
+                "resume" -> {
+                    app.player.resume()
+                    playerOpen = true
+                }
+                "search" -> nav.navigate("search") {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+                "youtube" -> actions.openYouTube()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         app.player.messages.collect { msg ->
             snackbar.currentSnackbarData?.dismiss()

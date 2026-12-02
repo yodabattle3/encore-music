@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -349,6 +350,7 @@ private fun YouTubeConnected() {
                                         Text("Shuffle")
                                     }
                                 }
+                                ScreenOffButton(list, "Liked on YouTube Music")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(selected = musicOnly, onClick = { musicOnly = !musicOnly }, label = { Text("Music only") })
                                     TextButton(onClick = { ui.openImport("youtube:liked") }, enabled = list.isNotEmpty()) {
@@ -593,6 +595,7 @@ fun YouTubePlaylistScreen(id: String) {
                             Text("Shuffle")
                         }
                     }
+                    ScreenOffButton(videos, s.value.title)
                     TextButton(onClick = { ui.openImport("https://music.youtube.com/playlist?list=$id") }) {
                         Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -603,4 +606,17 @@ fun YouTubePlaylistScreen(id: String) {
             })
         }
     }
+}
+
+/** Finds copies of these songs that Encore can play with the screen off. */
+@Composable
+private fun ScreenOffButton(videos: List<YtVideo>, title: String?) {
+    val ui = LocalActions.current
+    var open by remember { mutableStateOf(false) }
+    FilledTonalButton(onClick = { open = true }, enabled = videos.isNotEmpty(), modifier = Modifier.padding(top = 4.dp)) {
+        Icon(Icons.Rounded.Headphones, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Play with screen off")
+    }
+    if (open) ScreenOffPlayDialog(videos, title, onDismiss = { open = false }, onPlaying = { ui.openPlayer() })
 }

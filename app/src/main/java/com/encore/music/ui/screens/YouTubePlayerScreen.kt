@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MusicOff
@@ -47,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +138,7 @@ private fun YtPlayerContent(q: YtQueue) {
     var errorsInRow by remember { mutableIntStateOf(0) }
     var stopped by remember { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var screenOff by remember { mutableStateOf(false) }
     val currentId by rememberUpdatedState(video.id)
     val currentTitle by rememberUpdatedState(song.title)
 
@@ -209,6 +212,9 @@ private fun YtPlayerContent(q: YtQueue) {
             view.release()
         }
     }
+
+    // Don't let the screen time out mid-song: YouTube's player stops when the screen goes off.
+    LaunchedEffect(playing) { view.keepScreenOn = playing }
 
     LaunchedEffect(player, q.index, video.id) {
         val p = player ?: return@LaunchedEffect
@@ -340,11 +346,30 @@ private fun YtPlayerContent(q: YtQueue) {
                 }
             }
 
-            Text(
-                "Plays through YouTube's own player, so keep this screen open while you listen.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-            )
+            if (screenOff) {
+                ScreenOffPlayDialog(
+                    videos = q.videos.drop(q.index).filter { it.id !in q.blocked },
+                    title = q.title,
+                    onDismiss = { screenOff = false },
+                    onPlaying = {
+                        player?.pause()
+                        ui.back()
+                        ui.openPlayer()
+                    },
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "YouTube's player only plays while it's on screen.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { screenOff = true }) {
+                    Icon(Icons.Rounded.Headphones, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Screen-off play")
+                }
+            }
         }
     }
 }

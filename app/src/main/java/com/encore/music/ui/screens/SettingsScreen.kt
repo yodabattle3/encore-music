@@ -134,6 +134,15 @@ fun SettingsScreen() {
         item { Group("Playback") }
         item { Toggle("Autoplay", "Keep playing similar songs when your queue ends", s.autoplay) { v -> set { it.copy(autoplay = v) } } }
         item {
+            Toggle("Download liked songs", "Save songs you like for offline listening (songs from Encore's free catalog)", s.autoDownloadLiked) { v ->
+                set { it.copy(autoDownloadLiked = v) }
+                if (v) {
+                    val lib = app.library.state.value
+                    app.downloads.downloadAll(lib.liked.mapNotNull { lib.tracks[it] }.filter { app.downloads.canDownload(it) })
+                }
+            }
+        }
+        item {
             var fade by remember(s.fadeSeconds) { mutableFloatStateOf(s.fadeSeconds.toFloat()) }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text("Fade between songs", style = MaterialTheme.typography.bodyLarge)

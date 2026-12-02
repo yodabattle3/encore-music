@@ -23,6 +23,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class EncoreApp : Application(), ImageLoaderFactory {
@@ -42,6 +44,8 @@ class EncoreApp : Application(), ImageLoaderFactory {
     lateinit var support: Support
         private set
     val effects = AudioEffects()
+    /** A home-screen shortcut the user tapped, waiting for the UI to act on it. */
+    val pendingShortcut = MutableStateFlow<String?>(null)
     /** Songs waiting for the built-in YouTube player. */
     val youtubeQueue = YouTubeQueue()
 
@@ -59,6 +63,21 @@ class EncoreApp : Application(), ImageLoaderFactory {
         updater = Updater(this)
         support = Support(this, library)
         refreshLocal()
+        autoDownloadLikes()
+    }
+
+    /** When the setting is on, songs you like are saved for offline listening. */
+    private fun autoDownloadLikes() {
+        appScope.launch {
+            var previous: Set<String>? = null
+            library.state.map { it.liked }.distinctUntilChanged().collect { liked ->
+                val before = previous
+                previous = liked.toSet()
+                if (before == null || !library.settings.value.autoDownloadLiked) return@collect
+                val tracks = library.state.value.tracks
+                liked.filter { it !in before }.mapNotNull { tracks[it] }.forEach(downloads::download)
+            }
+        }
     }
 
     /** Images load through the same client, so they also get the DNS fallback. */

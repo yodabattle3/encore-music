@@ -23,6 +23,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -133,6 +141,10 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSleep by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    // Swipe the player down to close it.
+    val scope = rememberCoroutineScope()
+    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val collapse by rememberUpdatedState(onCollapse)
 
     Box(
         Modifier
@@ -163,7 +175,24 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
         )
 
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = pull.value
+                    alpha = 1f - (pull.value / 1400f).coerceIn(0f, 0.4f)
+                }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (pull.value > 220f) collapse() else scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.7f)) }
+                        },
+                        onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                    ) { change, amount ->
+                        change.consume()
+                        scope.launch { pull.snapTo((pull.value + amount).coerceAtLeast(0f)) }
+                    }
+                }
+                .statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -325,7 +354,15 @@ val PANEL_TABS = listOf("Up next", "Lyrics", "Related")
 @Composable
 private fun ArtworkCard(track: Track, playing: Boolean, side: androidx.compose.ui.unit.Dp, glow: Color) {
     val app = LocalActions.current.app
+    val haptic = LocalHapticFeedback.current
     var dragX by remember(track.id) { mutableFloatStateOf(0f) }
+    var hearts by remember { mutableStateOf(0) }
+    val burst = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(hearts) {
+        if (hearts == 0) return@LaunchedEffect
+        burst.snapTo(0f)
+        burst.animateTo(1f, tween(650, easing = Emphasized))
+    }
     val offset by animateFloatAsState(dragX, spring(dampingRatio = 0.6f, stiffness = 400f), label = "artDrag")
     val scale by animateFloatAsState(if (playing || track.isLive) 1f else 0.86f, spring(dampingRatio = 0.55f, stiffness = 260f), label = "artScale")
     val breathing = rememberInfiniteTransition(label = "breathe")
@@ -347,6 +384,15 @@ private fun ArtworkCard(track: Track, playing: Boolean, side: androidx.compose.u
             }
             .shadow(32.dp, RoundedCornerShape(24.dp), ambientColor = glow, spotColor = glow)
             .pointerInput(track.id) {
+                // Double-tap the cover to like the song.
+                detectTapGestures(onDoubleTap = {
+                    if (track.isLive) return@detectTapGestures
+                    if (!app.library.isLiked(track.id)) app.library.toggleLike(track)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    hearts++
+                })
+            }
+            .pointerInput(track.id) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         when {
@@ -363,6 +409,19 @@ private fun ArtworkCard(track: Track, playing: Boolean, side: androidx.compose.u
             },
     ) {
         Artwork(track.hiResArtwork, Modifier.fillMaxSize(), RoundedCornerShape(24.dp), iconFor(track))
+        if (hearts > 0 && burst.value < 1f) {
+            Icon(
+                Icons.Rounded.Favorite, null,
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(side / 3).graphicsLayer {
+                    val p = burst.value
+                    val s = if (p < 0.35f) p / 0.35f * 1.2f else 1.2f - (p - 0.35f) * 0.4f
+                    scaleX = s
+                    scaleY = s
+                    alpha = if (p < 0.6f) 0.95f else (1f - p) / 0.4f * 0.95f
+                },
+            )
+        }
     }
 }
 
@@ -409,8 +468,10 @@ private fun NudgeButton(icon: ImageVector, description: String, enabled: Boolean
         kick.animateTo(1f, tween(110))
         kick.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 500f))
     }
+    val haptic = LocalHapticFeedback.current
     Box(
         Modifier.size(60.dp).bouncyClick(pressed = 0.85f, enabled = enabled, shape = CircleShape) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             kicks++
             onClick()
         },
