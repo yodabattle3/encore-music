@@ -1,6 +1,7 @@
 package com.encore.music.ui.components
 
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -42,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -58,6 +60,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import com.encore.music.ui.theme.BrandGradient
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -180,11 +184,19 @@ fun TrackRow(
     val isCurrent = nowPlaying == track.id
     val liked = track.id in library.liked
     val downloaded = track.id in library.downloads
+    val highlight by animateColorAsState(
+        if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.primary.copy(alpha = 0f),
+        tween(400),
+        label = "rowHighlight",
+    )
     Row(
         modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(highlight)
             .combinedClickable(onClick = onClick, onLongClick = { actions.showTrackMenu(track, menuContext) })
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 10.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
@@ -198,10 +210,10 @@ fun TrackRow(
         }
         if (showArt) {
             Box {
-                Artwork(track.artworkUrl, Modifier.size(52.dp), RoundedCornerShape(6.dp), iconFor(track))
+                Artwork(track.artworkUrl, Modifier.size(52.dp), RoundedCornerShape(10.dp), iconFor(track))
                 if (isCurrent && index == null) {
                     Box(
-                        Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)),
+                        Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)),
                         contentAlignment = Alignment.Center,
                     ) { PlayingBars(color = Color.White) }
                 }
@@ -257,9 +269,14 @@ fun SectionHeader(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        Box(
+            Modifier.padding(end = 10.dp, bottom = 4.dp).width(4.dp).height(if (subtitle != null) 36.dp else 22.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(Brush.verticalGradient(BrandGradient.take(2))),
+        )
         Column(Modifier.weight(1f)) {
             if (subtitle != null) {
-                Text(subtitle.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(subtitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
         }
@@ -277,12 +294,11 @@ fun TrackCard(track: Track, onClick: () -> Unit, modifier: Modifier = Modifier, 
     Column(
         modifier
             .width(size)
-            .clip(RoundedCornerShape(10.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { actions.showTrackMenu(track, null) })
+            .bouncyClick(pressed = 0.93f, shape = RoundedCornerShape(16.dp), onLongClick = { actions.showTrackMenu(track, null) }, onClick = onClick)
             .padding(4.dp),
     ) {
         Box {
-            Artwork(track.artworkUrl, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(10.dp), iconFor(track))
+            Artwork(track.artworkUrl, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(14.dp), iconFor(track))
             if (isCurrent) {
                 Box(
                     Modifier.padding(8.dp).align(Alignment.BottomEnd).size(28.dp).clip(CircleShape)
@@ -308,9 +324,9 @@ fun CoverCard(
     circle: Boolean = false,
     icon: ImageVector = Icons.AutoMirrored.Rounded.QueueMusic,
 ) {
-    val shape = if (circle) CircleShape else RoundedCornerShape(10.dp)
+    val shape = if (circle) CircleShape else RoundedCornerShape(14.dp)
     Column(
-        modifier.width(size).clip(RoundedCornerShape(10.dp)).combinedClickableCompat(onClick).padding(4.dp),
+        modifier.width(size).bouncyClick(pressed = 0.93f, shape = RoundedCornerShape(16.dp), onClick = onClick).padding(4.dp),
         horizontalAlignment = if (circle) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Artwork(artworkUrl, Modifier.fillMaxWidth().aspectRatio(1f), shape, if (circle) Icons.Rounded.Person else icon)
@@ -352,12 +368,21 @@ fun Collage(urls: List<String?>, modifier: Modifier = Modifier, shape: Shape = R
 @Composable
 fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onPlay, enabled = enabled, modifier = Modifier.weight(1f)) {
+        Button(
+            onClick = onPlay,
+            enabled = enabled,
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.weight(1f).height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(BrandGradient.take(2)))
+                .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
+        ) {
             Icon(Icons.Rounded.PlayArrow, null)
             Spacer(Modifier.width(6.dp))
-            Text("Play")
+            Text("Play", fontWeight = FontWeight.Bold)
         }
-        FilledTonalButton(onClick = onShuffle, enabled = enabled, modifier = Modifier.weight(1f)) {
+        FilledTonalButton(onClick = onShuffle, enabled = enabled, modifier = Modifier.weight(1f).height(48.dp)) {
             Icon(Icons.Rounded.Shuffle, null)
             Spacer(Modifier.width(6.dp))
             Text("Shuffle")
@@ -367,7 +392,7 @@ fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modi
 
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    SkeletonRows(6, modifier)
 }
 
 @Composable
@@ -380,11 +405,25 @@ fun MessageState(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp).appear(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
+        val float = rememberInfiniteTransition(label = "float").animateFloat(
+            initialValue = -4f, targetValue = 4f,
+            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
+            label = "floatY",
+        )
+        Box(
+            Modifier
+                .size(88.dp)
+                .graphicsLayer { translationY = float.value * density }
+                .clip(CircleShape)
+                .background(Brush.linearGradient(BrandGradient.map { it.copy(alpha = 0.22f) })),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (body != null) {
             Spacer(Modifier.height(4.dp))

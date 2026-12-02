@@ -7,3 +7,9 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.encore.music.**$$serializer { *; }
+
+# YouTube embedded player: its WebView bridge is called from JavaScript.
+-keep class com.pierfrancescosoffritti.androidyoutubeplayer.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

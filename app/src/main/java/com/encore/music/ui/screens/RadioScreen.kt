@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.encore.music.data.RadioApi
 import com.encore.music.data.Station
+import com.encore.music.ui.components.appear
 import com.encore.music.ui.Load
 import com.encore.music.ui.LoadViewModel
 import com.encore.music.ui.valueOrNull
@@ -86,7 +87,7 @@ fun RadioScreen() {
     val stations = if (key == "favorites") library.favoriteStations else state.valueOrNull().orEmpty()
 
     Column(Modifier.fillMaxSize()) {
-        Text("Radio", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 8.dp))
+        Text("Radio", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 8.dp).appear())
         OutlinedTextField(
             value = input,
             onValueChange = {

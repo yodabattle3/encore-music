@@ -14,6 +14,7 @@ import com.encore.music.data.LibraryState
 import com.encore.music.data.RemotePlaylist
 import com.encore.music.data.Source
 import com.encore.music.data.Track
+import com.encore.music.data.YtVideo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +68,13 @@ class UiActions(
     fun openSpotifyPlaylist(id: String) = go("spotify/playlist/${Uri.encode(id)}")
     fun openYouTube() = go("youtube")
     fun openYouTubePlaylist(id: String) = go("youtube/playlist/${Uri.encode(id)}")
+
+    /** Plays YouTube songs inside Encore, on the YouTube player screen. */
+    fun playYouTube(videos: List<YtVideo>, index: Int, title: String?, shuffle: Boolean = false) {
+        if (videos.isEmpty()) return
+        app.youtubeQueue.start(videos, index, title, shuffle)
+        go("ytplayer")
+    }
     fun openImport(link: String = "") = go("import?link=${Uri.encode(link)}")
 }
 

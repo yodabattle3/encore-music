@@ -16,6 +16,7 @@ import com.encore.music.data.Track
 import com.encore.music.playback.AudioEffects
 import com.encore.music.playback.MediaItems
 import com.encore.music.playback.PlayerConnection
+import com.encore.music.playback.YouTubeQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,8 @@ class EncoreApp : Application(), ImageLoaderFactory {
     lateinit var support: Support
         private set
     val effects = AudioEffects()
+    /** Songs waiting for the built-in YouTube player. */
+    val youtubeQueue = YouTubeQueue()
 
     private val _localTracks = MutableStateFlow<List<Track>?>(null)
     /** Music files on the device; null until scanned. */

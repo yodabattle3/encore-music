@@ -1,5 +1,9 @@
 package com.encore.music.ui.player
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -60,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -278,16 +283,30 @@ fun LyricsLines(lines: List<LyricLine>, positionMs: Long, onSeek: (Long) -> Unit
     LazyColumn(modifier, state = listState, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(lines) { i, line ->
             val active = i == current
+            // The sung line grows and lights up; the rest fade back.
+            val scale by animateFloatAsState(if (active) 1.07f else 1f, spring(dampingRatio = 0.6f, stiffness = 300f), label = "lyricScale")
+            val color by animateColorAsState(
+                if (active) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < current) 0.3f else 0.45f),
+                tween(350),
+                label = "lyricColor",
+            )
             Text(
                 line.text.ifBlank { "♪" },
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Bold,
-                color = if (active) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < current) 0.35f else 0.5f),
-                modifier = Modifier.fillMaxWidth().clickable {
-                    userScrollAt = 0L
-                    onSeek(line.timeMs)
-                },
+                fontWeight = FontWeight.ExtraBold,
+                color = color,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                    .clickable {
+                        userScrollAt = 0L
+                        onSeek(line.timeMs)
+                    },
             )
         }
         item {

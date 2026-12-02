@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Button
@@ -102,6 +103,7 @@ import com.encore.music.ui.components.Artwork
 import com.encore.music.ui.components.ErrorState
 import com.encore.music.ui.components.LoadingState
 import com.encore.music.ui.components.MessageState
+import com.encore.music.ui.components.appear
 import com.encore.music.ui.formatDuration
 import com.encore.music.ui.player.LyricsDialog
 import kotlinx.coroutines.Job
@@ -229,8 +231,8 @@ private fun YouTubeSetup() {
 
         Text("Connect your YouTube Music account", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "See your YouTube Music playlists and liked songs in Encore, open them in the YouTube Music app, and import them into " +
-                "Encore. Uses Google's official YouTube API with read-only access.",
+            "See your YouTube Music playlists and liked songs in Encore, play them right here, and import them into " +
+                "Encore playlists. Uses Google's official YouTube API with read-only access.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(16.dp))
@@ -300,7 +302,8 @@ private fun YouTubeConnected() {
     val likedVm: LoadViewModel<List<YtVideo>> = viewModel(key = "yt:liked") { LoadViewModel { app.youtube.likedVideos() } }
 
     Column(Modifier.fillMaxSize()) {
-        ExternalNowPlayingSection(ExternalPlayers.YOUTUBE_MUSIC)
+        // Songs now play inside Encore, so only show the YouTube Music app's controls if access was already given.
+        ExternalNowPlayingSection(ExternalPlayers.YOUTUBE_MUSIC, promptForAccess = false)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(YT_TABS) { i, label -> FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(label) }) }
         }
@@ -332,13 +335,27 @@ private fun YouTubeConnected() {
                     is Load.Err -> ErrorState(s.message, onRetry = { likedVm.reload() })
                     is Load.Ok -> {
                         val list = if (musicOnly) s.value.filter { it.isMusic } else s.value
-                        YtVideoList(list, playlistId = null, header = {
-                            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FilterChip(selected = musicOnly, onClick = { musicOnly = !musicOnly }, label = { Text("Music only") })
-                                FilledTonalButton(onClick = { ui.openImport("youtube:liked") }, enabled = list.isNotEmpty()) {
-                                    Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Import to Encore")
+                        YtVideoList(list, playlistId = null, title = "Liked on YouTube Music", header = {
+                            Column(Modifier.padding(horizontal = 16.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Button(onClick = { ui.playYouTube(list, 0, "Liked on YouTube Music") }, enabled = list.isNotEmpty()) {
+                                        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Play")
+                                    }
+                                    FilledTonalButton(onClick = { ui.playYouTube(list, 0, "Liked on YouTube Music", shuffle = true) }, enabled = list.isNotEmpty()) {
+                                        Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Shuffle")
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    FilterChip(selected = musicOnly, onClick = { musicOnly = !musicOnly }, label = { Text("Music only") })
+                                    TextButton(onClick = { ui.openImport("youtube:liked") }, enabled = list.isNotEmpty()) {
+                                        Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Import to Encore")
+                                    }
                                 }
                             }
                         })
@@ -352,7 +369,7 @@ private fun YouTubeConnected() {
 
 /** Lyrics and controls for whatever YouTube Music (or another app) is playing. */
 @Composable
-fun ExternalNowPlayingSection(preferredPackage: String?) {
+fun ExternalNowPlayingSection(preferredPackage: String?, promptForAccess: Boolean = true) {
     val context = LocalContext.current
     val access by produceState(ExternalPlayers.hasAccess(context)) {
         while (true) {
@@ -361,6 +378,7 @@ fun ExternalNowPlayingSection(preferredPackage: String?) {
         }
     }
     if (!access) {
+        if (!promptForAccess) return
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Lyrics & controls for YouTube Music", style = MaterialTheme.typography.titleSmall)
@@ -442,29 +460,32 @@ fun ExternalNowPlayingSection(preferredPackage: String?) {
 }
 
 @Composable
-private fun YtVideoList(videos: List<YtVideo>, playlistId: String?, header: (@Composable () -> Unit)? = null) {
+private fun YtVideoList(videos: List<YtVideo>, playlistId: String?, title: String?, header: (@Composable () -> Unit)? = null) {
+    val ui = LocalActions.current
     if (videos.isEmpty() && header == null) {
         MessageState(Icons.Rounded.MusicNote, "Nothing here")
         return
     }
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         if (header != null) item { header() }
-        itemsIndexed(videos, key = { i, v -> "$i:${v.id}" }) { _, v -> YtVideoRow(v, playlistId) }
+        itemsIndexed(videos, key = { i, v -> "$i:${v.id}" }) { i, v ->
+            YtVideoRow(v, playlistId, Modifier.animateItem().appear(i)) { ui.playYouTube(videos, i, title) }
+        }
     }
 }
 
 @Composable
-private fun YtVideoRow(video: YtVideo, playlistId: String?) {
+private fun YtVideoRow(video: YtVideo, playlistId: String?, modifier: Modifier = Modifier, onPlay: () -> Unit) {
     val app = LocalActions.current.app
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val song = video.song
     Row(
-        Modifier.fillMaxWidth().clickable { startSafely(context, app.youtube.openIntent(video.id, playlistId)) }
+        modifier.fillMaxWidth().clickable(onClick = onPlay)
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(video.thumbnail, Modifier.size(52.dp), RoundedCornerShape(6.dp))
+        Artwork(video.thumbnail, Modifier.size(52.dp), RoundedCornerShape(10.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(song.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -477,12 +498,16 @@ private fun YtVideoRow(video: YtVideo, playlistId: String?) {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More options") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Play in YouTube Music") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                    onClick = { menu = false; startSafely(context, app.youtube.openIntent(video.id, playlistId)) },
+                    text = { Text("Play in Encore") }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
+                    onClick = { menu = false; onPlay() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Find & play in Encore") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    text = { Text("Find a copy for offline / background play") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     onClick = { menu = false; playMatchInEncore(app, video) },
+                )
+                DropdownMenuItem(
+                    text = { Text("Open in YouTube Music") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                    onClick = { menu = false; startSafely(context, app.youtube.openIntent(video.id, playlistId)) },
                 )
             }
         }
@@ -517,11 +542,11 @@ private fun YtSearch() {
         when (val r = results) {
             null -> MessageState(
                 Icons.Rounded.Search, "Search YouTube Music",
-                body = "Press search on the keyboard. Results open in the YouTube Music app. (Google allows about 100 searches a day per API project.)",
+                body = "Press search on the keyboard. Tap a result to play it right here in Encore. (Google allows about 100 searches a day per API project.)",
             )
             Load.Loading -> LoadingState()
             is Load.Err -> MessageState(Icons.Rounded.MusicOff, "Search failed", body = r.message)
-            is Load.Ok -> YtVideoList(r.value, playlistId = null)
+            is Load.Ok -> YtVideoList(r.value, playlistId = null, title = "Search: $submitted")
         }
     }
 }
@@ -540,28 +565,38 @@ fun YouTubePlaylistScreen(id: String) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp)) {
             IconButton(onClick = { ui.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { startSafely(context, app.youtube.openPlaylistIntent(id)) }) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open in YouTube Music")
+            }
         }
         when (val s = state) {
             Load.Loading -> LoadingState()
             is Load.Err -> ErrorState(s.message, onRetry = { vm.reload() })
-            is Load.Ok -> YtVideoList(s.value.videos, playlistId = id, header = {
+            is Load.Ok -> YtVideoList(s.value.videos, playlistId = id, title = s.value.title, header = {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(s.value.videos.firstOrNull()?.thumbnail, Modifier.size(180.dp), RoundedCornerShape(12.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(s.value.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${s.value.videos.size} songs", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
+                    val videos = s.value.videos
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { startSafely(context, app.youtube.openPlaylistIntent(id)) }) {
+                        Button(onClick = { ui.playYouTube(videos, 0, s.value.title) }, enabled = videos.isNotEmpty()) {
                             Icon(Icons.Rounded.PlayArrow, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Play in YT Music")
+                            Text("Play")
                         }
-                        FilledTonalButton(onClick = { ui.openImport("https://music.youtube.com/playlist?list=$id") }) {
-                            Icon(Icons.Rounded.Download, null)
+                        FilledTonalButton(onClick = { ui.playYouTube(videos, 0, s.value.title, shuffle = true) }, enabled = videos.isNotEmpty()) {
+                            Icon(Icons.Rounded.Shuffle, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Import")
+                            Text("Shuffle")
                         }
+                    }
+                    TextButton(onClick = { ui.openImport("https://music.youtube.com/playlist?list=$id") }) {
+                        Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import into an Encore playlist")
                     }
                     Spacer(Modifier.height(8.dp))
                 }

@@ -64,6 +64,8 @@ import com.encore.music.ui.LocalLibrary
 import com.encore.music.ui.components.Artwork
 import com.encore.music.ui.components.Collage
 import com.encore.music.ui.components.MessageState
+import com.encore.music.ui.components.appear
+import com.encore.music.ui.components.bouncyClick
 
 private val CHIPS = listOf("All", "Playlists", "Artists", "Stations")
 
@@ -79,7 +81,7 @@ fun LibraryScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Your Library", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Text("Your Library", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f).appear())
                 IconButton(onClick = ui::openStats) { Icon(Icons.Rounded.Insights, "Your stats") }
                 IconButton(onClick = { creating = true }) { Icon(Icons.Rounded.Add, "New playlist") }
             }
@@ -200,7 +202,7 @@ fun LibraryScreen() {
 private fun LibraryEntry(title: String, subtitle: String, gradient: List<Color>, icon: ImageVector, onClick: () -> Unit) {
     LibraryRow(title, subtitle, onClick) {
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(gradient)),
+            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(gradient)),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = Color.White) }
     }
@@ -209,7 +211,9 @@ private fun LibraryEntry(title: String, subtitle: String, gradient: List<Color>,
 @Composable
 private fun LibraryRow(title: String, subtitle: String, onClick: () -> Unit, art: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp).appear(distance = 14.dp)
+            .bouncyClick(pressed = 0.97f, shape = RoundedCornerShape(16.dp), onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         art()

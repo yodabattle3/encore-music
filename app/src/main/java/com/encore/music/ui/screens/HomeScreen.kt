@@ -1,6 +1,23 @@
 package com.encore.music.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import com.encore.music.ui.components.Aurora
+import com.encore.music.ui.components.Emphasized
+import com.encore.music.ui.components.appear
+import com.encore.music.ui.components.bouncyClick
+import com.encore.music.ui.theme.BrandGradient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -41,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -111,55 +129,66 @@ fun HomeScreen() {
         library.history.filter { it.at >= since }.sumOf { it.listenedMs }
     }
 
+    val listState = rememberLazyListState()
+    val colors = MaterialTheme.colorScheme
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.reload() }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        Aurora(
+            listOf(colors.primary, colors.secondary, colors.tertiary),
+            Modifier
+                .fillMaxWidth()
+                .height(340.dp)
+                .graphicsLayer {
+                    val scrolled = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 600f
+                    alpha = (1f - scrolled / 500f).coerceIn(0f, 1f)
+                    translationY = -scrolled * 0.4f
+                },
+            intensity = 0.32f,
+        )
+        Box(
+            Modifier.fillMaxWidth().height(340.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background))),
+        )
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 4.dp, top = 16.dp).appear(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(greeting(), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            greeting(),
+                            style = MaterialTheme.typography.headlineLarge.merge(TextStyle(brush = Brush.linearGradient(BrandGradient))),
+                        )
+                        Text("What are we playing today?", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    }
                     IconButton(onClick = actions::openStats) { Icon(Icons.Rounded.Insights, "Your stats") }
                     IconButton(onClick = actions::openSettings) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
             }
             item {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(Recommender.MOODS) { mood ->
-                        FilterChip(selected = false, onClick = { actions.openMood(mood.label) }, label = { Text(mood.label) })
+                    itemsIndexed(Recommender.MOODS) { i, mood ->
+                        Box(
+                            Modifier
+                                .appear(i, 14.dp)
+                                .bouncyClick(pressed = 0.9f, shape = RoundedCornerShape(50)) { actions.openMood(mood.label) }
+                                .background(colors.surfaceContainerHigh.copy(alpha = 0.85f))
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        ) { Text(mood.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
                     }
                 }
             }
 
             if (recent.isNotEmpty()) {
-                item { SectionHeader("Quick picks", subtitle = "Jump back in") }
+                item { SectionHeader("Quick picks", subtitle = "Jump back in", modifier = Modifier.appear(1)) }
                 item { QuickPicksGrid(recent.take(6)) { i -> app.player.play(recent, i, "Recently played") } }
             }
 
             if (weekMs > 60_000) {
-                item {
-                    Surface(
-                        onClick = actions::openStats,
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Box(
-                            Modifier.background(
-                                Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)),
-                            ).padding(20.dp),
-                        ) {
-                            Column {
-                                Text("YOUR WEEK IN MUSIC", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
-                                Text(formatTotal(weekMs), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimary)
-                                Text("See your top songs, artists and listening habits", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimary)
-                            }
-                        }
-                    }
-                }
+                item { WeekCard(weekMs, onClick = actions::openStats) }
             }
 
             when (val s = state) {
@@ -176,7 +205,7 @@ fun HomeScreen() {
                         }
                         item { TrackCarousel(feed.forYou, "Your ${feed.forYouGenre} mix") }
                     }
-                    item { SectionHeader("Trending this week", action = "Play all", onAction = { app.player.play(feed.trending, 0, "Trending") }) }
+                    item { SectionHeader("Trending this week", action = "Play all", onAction = { app.player.play(feed.trending, 0, "Trending") }, modifier = Modifier.appear()) }
                     item { TrackCarousel(feed.trending, "Trending") }
 
                     item { SectionHeader("Browse genres") }
@@ -240,7 +269,7 @@ fun TrackCarousel(tracks: List<Track>, title: String) {
     val app = LocalActions.current.app
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
         itemsIndexed(tracks, key = { _, t -> t.id }) { i, t ->
-            TrackCard(t, onClick = { app.player.play(tracks, i, title) })
+            TrackCard(t, onClick = { app.player.play(tracks, i, title) }, modifier = Modifier.appear(i))
         }
     }
 }
@@ -254,12 +283,16 @@ private fun QuickPicksGrid(tracks: List<Track>, onPlay: (Int) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEachIndexed { col, t ->
                     Row(
-                        Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .combinedClickable(onClick = { onPlay(row * 2 + col) }, onLongClick = { actions.showTrackMenu(t, null) }),
+                        Modifier.weight(1f).height(60.dp)
+                            .appear(row * 2 + col, 16.dp)
+                            .bouncyClick(
+                                pressed = 0.95f, shape = RoundedCornerShape(14.dp),
+                                onLongClick = { actions.showTrackMenu(t, null) },
+                            ) { onPlay(row * 2 + col) }
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Artwork(t.artworkUrl, Modifier.size(56.dp), RoundedCornerShape(0.dp), iconFor(t))
+                        Artwork(t.artworkUrl, Modifier.size(60.dp), RoundedCornerShape(0.dp), iconFor(t))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             t.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
@@ -283,12 +316,58 @@ fun GenreTile(name: String, index: Int, modifier: Modifier = Modifier, onClick: 
     val base = Color(tilePalette[index % tilePalette.size])
     Box(
         modifier
-            .height(84.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Brush.linearGradient(listOf(base, base.copy(alpha = 0.65f))))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
+            .height(88.dp)
+            .appear(index, 16.dp)
+            .bouncyClick(pressed = 0.93f, shape = RoundedCornerShape(18.dp), onClick = onClick)
+            .background(Brush.linearGradient(listOf(base, lerpColor(base, Color.Black, 0.35f)))),
     ) {
-        Text(name, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+        Text(
+            name.take(1),
+            style = MaterialTheme.typography.displayLarge,
+            color = Color.White.copy(alpha = 0.18f),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp).graphicsLayer { rotationZ = 18f; translationY = 18f * density },
+        )
+        Text(name, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(14.dp))
     }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+
+/** "Your week in music": a shimmering gradient card whose minutes count up when it appears. */
+@Composable
+private fun WeekCard(weekMs: Long, onClick: () -> Unit) {
+    val count = remember { Animatable(0f) }
+    LaunchedEffect(weekMs) { count.animateTo(weekMs.toFloat(), tween(1400, easing = Emphasized)) }
+    val sweep = rememberInfiniteTransition(label = "week").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "weekSweep",
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .appear(2)
+            .bouncyClick(pressed = 0.97f, shape = RoundedCornerShape(24.dp), onClick = onClick)
+            .drawBehindGradient { sweep.value }
+            .padding(22.dp),
+    ) {
+        Column {
+            Text("YOUR WEEK IN MUSIC", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+            Text(formatTotal(count.value.toLong()), style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Text("See your top songs, artists and listening habits", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+        }
+    }
+}
+
+private fun Modifier.drawBehindGradient(progress: () -> Float): Modifier = this.drawBehind {
+    val w = size.width
+    val t = progress()
+    drawRect(
+        Brush.linearGradient(
+            BrandGradient,
+            start = Offset(-w * 0.5f + w * t, 0f),
+            end = Offset(w * 0.5f + w * t, size.height),
+        ),
+    )
 }
