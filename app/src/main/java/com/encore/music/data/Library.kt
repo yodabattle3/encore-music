@@ -189,6 +189,63 @@ class Library(context: Context, private val scope: CoroutineScope) {
     // ---- Settings ----
     fun updateSettings(block: (AppSettings) -> AppSettings) = update { s -> s.copy(settings = block(s.settings)) }
 
+    // ---- Backup & restore ----
+
+    /** Everything worth backing up. Sign-ins, API keys and downloaded files (which can't move phones) stay out. */
+    fun backupState(): LibraryState {
+        val s = _state.value
+        return prune(
+            s.copy(
+                downloads = emptyMap(),
+                settings = s.settings.withoutCredentials(),
+            ),
+        )
+    }
+
+    /**
+     * Adds a backup to the library without removing anything already here. Settings are taken from
+     * the backup, except this phone's sign-in details. Returns what was new.
+     */
+    fun restore(b: LibraryState): BackupSummary {
+        var added = BackupSummary()
+        update { s ->
+            val backupPlaylists = b.playlists.associateBy { it.id }
+            val myIds = s.playlists.map { it.id }.toHashSet()
+            // Same playlist in both: keep whichever was edited last.
+            val playlists = s.playlists.map { p -> backupPlaylists[p.id]?.takeIf { it.updatedAt > p.updatedAt } ?: p } +
+                b.playlists.filter { it.id !in myIds }
+            val history = (s.history + b.history)
+                .distinctBy { it.trackId to it.at }
+                .sortedByDescending { it.at }
+                .take(MAX_HISTORY)
+            added = BackupSummary(
+                playlists = b.playlists.count { it.id !in myIds },
+                liked = b.liked.count { it !in s.liked },
+                plays = history.size - s.history.size.coerceAtMost(history.size),
+            )
+            val mine = s.settings
+            prune(
+                s.copy(
+                    tracks = b.tracks + s.tracks,
+                    liked = (s.liked + b.liked).distinct(),
+                    playlists = playlists,
+                    followedArtists = (s.followedArtists + b.followedArtists).distinctBy { it.id },
+                    favoriteStations = (s.favoriteStations + b.favoriteStations).distinctBy { it.id },
+                    savedPlaylists = (s.savedPlaylists + b.savedPlaylists).distinctBy { it.id },
+                    history = history,
+                    searchHistory = (s.searchHistory + b.searchHistory).distinctBy { it.lowercase() }.take(20),
+                    settings = b.settings.copy(
+                        spotifyClientId = mine.spotifyClientId,
+                        youtubeApiKey = mine.youtubeApiKey,
+                        ytClientId = mine.ytClientId,
+                        ytClientSecret = mine.ytClientSecret,
+                    ),
+                ),
+            )
+        }
+        return added
+    }
+
     // ---- Queue persistence (used by the playback service) ----
     fun saveQueue(q: SavedQueue) {
         scope.launch(Dispatchers.IO) { writeAtomic(queueFile, Net.json.encodeToString(SavedQueue.serializer(), q)) }

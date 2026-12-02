@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Encore</string>
+    <string name="widget_description">See what\'s playing and control Encore from your home screen</string>
 </resources>

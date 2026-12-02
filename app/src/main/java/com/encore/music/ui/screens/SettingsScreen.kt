@@ -1,6 +1,8 @@
 package com.encore.music.ui.screens
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -52,9 +56,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.encore.music.data.AppSettings
+import com.encore.music.data.Backup
+import com.encore.music.data.LibraryState
 import com.encore.music.data.Support
 import com.encore.music.ui.components.ConnectionCheckDialog
 import com.encore.music.ui.components.SupportDialog
@@ -75,6 +82,24 @@ fun SettingsScreen() {
     var confirm by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val updateInfo by app.updater.available.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var pendingRestore by remember { mutableStateOf<LibraryState?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { Backup.write(context, uri, app.library, app.updater.currentBuild) }.fold(
+                onSuccess = { app.player.toast("Backed up ${it.describe()}") },
+                onFailure = { app.player.toast(it.message ?: "Backup failed") },
+            )
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { Backup.read(context, uri) }.fold(
+                onSuccess = { pendingRestore = it },
+                onFailure = { app.player.toast(it.message ?: "Couldn't read that file") },
+            )
+        }
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
@@ -162,6 +187,16 @@ fun SettingsScreen() {
         item { Link("Import a playlist", "From Spotify, YouTube Music or a song list", Icons.Rounded.Link) { ui.openImport() } }
 
         item { Group("Library & privacy") }
+        item {
+            Link("Back up your library", "Save playlists, likes, history and settings to a file", Icons.Rounded.Backup) {
+                backupLauncher.launch(Backup.fileName())
+            }
+        }
+        item {
+            Link("Restore from a backup", "Add a backup's playlists, likes and history to this phone", Icons.Rounded.Restore) {
+                restoreLauncher.launch(arrayOf("*/*"))
+            }
+        }
         item { Toggle("Save listening history", "Powers Quick picks, Recap and recommendations. Stays on this phone.", s.saveHistory) { v -> set { it.copy(saveHistory = v) } } }
         item { Link("Clear listening history", "${library.history.size} plays recorded", Icons.Rounded.Refresh) { confirm = "history" } }
         item { Link("Clear search history", null, Icons.Rounded.Refresh) { app.library.clearSearchHistory() } }
@@ -206,6 +241,21 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+
+    pendingRestore?.let { backup ->
+        ConfirmDialog(
+            "Restore this backup?",
+            "It has ${Backup.summary(backup).describe()}. They'll be added to your library; nothing on this phone is removed.
+
+" +
+                "Your settings will switch to the backup's. Sign-ins and API keys aren't in backups, so they stay as they are.",
+            onDismiss = { pendingRestore = null },
+            confirmLabel = "Restore",
+        ) {
+            val added = app.library.restore(backup)
+            app.player.toast("Restored: ${added.describe()} added")
         }
     }
 
