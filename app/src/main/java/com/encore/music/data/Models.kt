@@ -119,6 +119,8 @@ data class AppSettings(
     val autoplay: Boolean = true,
     /** Save newly liked songs for offline listening (Audius songs only). */
     val autoDownloadLiked: Boolean = false,
+    /** Save Audius songs after you listen to them, so they play offline next time. */
+    val autoDownloadPlayed: Boolean = false,
     val eqEnabled: Boolean = false,
     val eqPreset: Int = -1,
     val eqBands: List<Int> = emptyList(),

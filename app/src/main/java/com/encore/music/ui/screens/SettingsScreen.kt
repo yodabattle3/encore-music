@@ -143,6 +143,13 @@ fun SettingsScreen() {
             }
         }
         item {
+            Toggle(
+                "Download songs I play",
+                "After you listen to a song from Encore's free catalog, it's saved to your phone so it plays offline next time",
+                s.autoDownloadPlayed,
+            ) { v -> set { it.copy(autoDownloadPlayed = v) } }
+        }
+        item {
             var fade by remember(s.fadeSeconds) { mutableFloatStateOf(s.fadeSeconds.toFloat()) }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text("Fade between songs", style = MaterialTheme.typography.bodyLarge)

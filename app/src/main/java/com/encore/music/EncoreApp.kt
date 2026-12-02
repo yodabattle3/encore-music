@@ -92,6 +92,10 @@ class EncoreApp : Application(), ImageLoaderFactory {
     suspend fun localLibrary(): List<Track> =
         _localTracks.value ?: LocalMusic.scan(this).also { _localTracks.value = it }
 
+    /** Scans again, so music files added since the app opened are found. */
+    suspend fun rescanLocal(): List<Track> =
+        if (LocalMusic.hasPermission(this)) LocalMusic.scan(this).also { _localTracks.value = it } else emptyList()
+
     /** Plays a downloaded copy when one exists, otherwise streams. */
     fun mediaItemFor(track: Track): MediaItem =
         MediaItems.build(track, downloads.localUri(track.id) ?: track.streamUrl)

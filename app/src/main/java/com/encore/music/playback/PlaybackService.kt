@@ -291,7 +291,10 @@ class PlaybackService : MediaLibraryService() {
         val ms = listenedMs
         listenedMs = 0
         val threshold = if (track.isLive) 60_000L else min(30_000L, max(10_000L, track.durationMs / 2))
-        if (ms >= threshold) app.library.recordPlay(track, ms)
+        if (ms >= threshold) {
+            app.library.recordPlay(track, ms)
+            if (app.library.settings.value.autoDownloadPlayed) app.downloads.download(track)
+        }
     }
 
     /** Keeps the music going with similar songs when the queue is about to run out. */

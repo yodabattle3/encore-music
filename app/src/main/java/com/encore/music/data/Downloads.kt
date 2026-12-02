@@ -27,7 +27,7 @@ class Downloads(context: Context, private val library: Library, private val scop
     private val jobs = HashMap<String, Job>()
     private val limiter = Semaphore(3)
 
-    fun canDownload(track: Track) = track.source == Source.AUDIUS
+    fun canDownload(track: Track) = track.source == Source.AUDIUS && track.streamUrl.startsWith("http")
 
     fun isDownloaded(trackId: String) = library.state.value.downloads[trackId]?.let { File(it.path).exists() } == true
 
