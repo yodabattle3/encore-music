@@ -247,9 +247,7 @@ fun SettingsScreen() {
     pendingRestore?.let { backup ->
         ConfirmDialog(
             "Restore this backup?",
-            "It has ${Backup.summary(backup).describe()}. They'll be added to your library; nothing on this phone is removed.
-
-" +
+            "It has ${Backup.summary(backup).describe()}. They'll be added to your library; nothing on this phone is removed.\n\n" +
                 "Your settings will switch to the backup's. Sign-ins and API keys aren't in backups, so they stay as they are.",
             onDismiss = { pendingRestore = null },
             confirmLabel = "Restore",
