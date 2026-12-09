@@ -154,11 +154,24 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // An episode or chapter that played to its end counts as finished.
+            currentTrack?.takeIf { it.isSpoken && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO }
+                ?.let { app.positions.markFinished(it) }
             flushListen()
             currentTrack = mediaItem?.let(MediaItems::track)
+            // Podcasts and audiobooks carry on where you left off.
+            currentTrack?.takeIf { it.isSpoken && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT }?.let { t ->
+                val at = app.positions.resumeAt(t.id)
+                if (at > 0) player.seekTo(at)
+            }
+            applySpeed()
             updateLikeButton()
             queueDirty = true
             maybeAutoplay()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) currentTrack?.takeIf { it.isSpoken }?.let { app.positions.markFinished(it) }
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -169,7 +182,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) consecutiveErrors = 0 else saveQueue()
+            if (isPlaying) consecutiveErrors = 0 else {
+                saveQueue()
+                saveSpokenPosition()
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -197,11 +213,26 @@ class PlaybackService : MediaLibraryService() {
             app.library.settings.collect { s ->
                 player.skipSilenceEnabled = s.skipSilence
                 player.setHandleAudioBecomingNoisy(s.pauseOnDisconnect)
-                val params = PlaybackParameters(s.speed.coerceIn(0.25f, 3f), s.pitch.coerceIn(0.25f, 3f))
-                if (player.playbackParameters != params) player.playbackParameters = params
+                applySpeed()
                 app.effects.apply(s)
             }
         }
+    }
+
+    /** Music uses the speed and pitch settings; podcasts and audiobooks have their own speed. */
+    private fun applySpeed() {
+        val s = app.library.settings.value
+        val spoken = player.currentMediaItem?.let(MediaItems::track)?.isSpoken == true
+        val params = if (spoken) PlaybackParameters(s.spokenSpeed.coerceIn(0.5f, 3f), 1f)
+        else PlaybackParameters(s.speed.coerceIn(0.25f, 3f), s.pitch.coerceIn(0.25f, 3f))
+        if (player.playbackParameters != params) player.playbackParameters = params
+    }
+
+    private fun saveSpokenPosition() {
+        if (!::player.isInitialized) return
+        val track = player.currentMediaItem?.let(MediaItems::track)?.takeIf { it.isSpoken } ?: return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        app.positions.save(track, player.currentPosition, duration)
     }
 
     // ---- Like button on the lock screen, notification and in the car ----
@@ -218,7 +249,7 @@ class PlaybackService : MediaLibraryService() {
     private fun updateLikeButton() {
         val s = session ?: return
         val track = player.currentMediaItem?.let(MediaItems::track)
-        val buttons: ImmutableList<CommandButton> = if (track == null || track.isLive) {
+        val buttons: ImmutableList<CommandButton> = if (track == null || track.isLive || track.isSpoken) {
             ImmutableList.of()
         } else {
             val liked = app.library.isLiked(track.id)
@@ -236,9 +267,14 @@ class PlaybackService : MediaLibraryService() {
     private fun startTicker() {
         scope.launch {
             var lastSave = SystemClock.elapsedRealtime()
+            var lastPosition = lastSave
             while (isActive) {
                 delay(TICK_MS)
                 if (player.isPlaying) listenedMs += TICK_MS
+                if (player.isPlaying && SystemClock.elapsedRealtime() - lastPosition > 5_000) {
+                    lastPosition = SystemClock.elapsedRealtime()
+                    saveSpokenPosition()
+                }
                 applyVolume()
                 checkSleepTimer()
                 val now = SystemClock.elapsedRealtime()
@@ -293,7 +329,7 @@ class PlaybackService : MediaLibraryService() {
         val threshold = if (track.isLive) 60_000L else min(30_000L, max(10_000L, track.durationMs / 2))
         if (ms >= threshold) {
             app.library.recordPlay(track, ms)
-            if (app.library.settings.value.autoDownloadPlayed) app.downloads.download(track)
+            if (app.library.settings.value.autoDownloadPlayed && track.source == Source.AUDIUS) app.downloads.download(track)
         }
     }
 
@@ -305,7 +341,7 @@ class PlaybackService : MediaLibraryService() {
         val index = player.currentMediaItemIndex
         if (count == 0 || index < count - 2) return
         val seed = player.currentMediaItem?.let(MediaItems::track) ?: return
-        if (seed.isLive) return
+        if (seed.isLive || seed.isSpoken) return
         fetchingAutoplay = true
         scope.launch {
             try {

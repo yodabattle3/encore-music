@@ -66,7 +66,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.encore.music.EncoreApp
 import com.encore.music.data.Audius
+import com.encore.music.data.Mix
+import com.encore.music.data.Mixes
 import com.encore.music.data.RadioApi
 import com.encore.music.data.Recommender
 import com.encore.music.data.RemotePlaylist
@@ -95,9 +98,14 @@ data class HomeFeed(
     val stations: List<Station>,
     val forYou: List<Track>,
     val forYouGenre: String?,
+    val mixes: List<Mix> = emptyList(),
 )
 
-private suspend fun loadHome(topGenre: String?): HomeFeed = coroutineScope {
+private suspend fun loadHome(app: EncoreApp, topGenre: String?): HomeFeed = coroutineScope {
+    val mixes = async {
+        runCatching { Mixes.build(app.library.state.value, app.localTracks.value.orEmpty()) }.getOrDefault(emptyList())
+            .also { if (it.isNotEmpty()) app.mixes.value = it }
+    }
     val trending = async { Audius.trending(limit = 30) }
     val underground = async { runCatching { Audius.underground(20) }.getOrDefault(emptyList()) }
     val playlists = async { runCatching { Audius.trendingPlaylists(15) }.getOrDefault(emptyList()) }
@@ -105,7 +113,7 @@ private suspend fun loadHome(topGenre: String?): HomeFeed = coroutineScope {
     val forYou = async {
         topGenre?.let { runCatching { Audius.trending(genre = it, time = "month", limit = 20) }.getOrNull() }.orEmpty()
     }
-    HomeFeed(trending.await(), underground.await(), playlists.await(), stations.await(), forYou.await(), topGenre)
+    HomeFeed(trending.await(), underground.await(), playlists.await(), stations.await(), forYou.await(), topGenre, mixes.await())
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -119,11 +127,13 @@ fun HomeScreen() {
             .filter { it in Audius.GENRES }
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
     }
-    val vm: LoadViewModel<HomeFeed> = viewModel(key = "home") { LoadViewModel { loadHome(topGenre) } }
+    val vm: LoadViewModel<HomeFeed> = viewModel(key = "home") { LoadViewModel { loadHome(app, topGenre) } }
+    val wrappedYear = remember { wrappedYear() }
+    val showWrapped = remember(library.history.size) { wrappedYear != null && hasWrapped(library.history, wrappedYear) }
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val localTracks by app.localTracks.collectAsState()
-    val recent = remember(library.history.firstOrNull()?.at) { app.library.recentTracks(12) }
+    val recent = remember(library.history.firstOrNull()?.at) { app.library.recentTracks(30).filter { !it.isSpoken }.take(12) }
     val weekMs = remember(library.history.size) {
         val since = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
         library.history.filter { it.at >= since }.sumOf { it.listenedMs }
@@ -182,6 +192,10 @@ fun HomeScreen() {
                 }
             }
 
+            if (showWrapped && wrappedYear != null) {
+                item { WrappedCard(wrappedYear, onClick = actions::openWrapped) }
+            }
+
             if (recent.isNotEmpty()) {
                 item { SectionHeader("Quick picks", subtitle = "Jump back in", modifier = Modifier.appear(1)) }
                 item { QuickPicksGrid(recent.take(6)) { i -> app.player.play(recent, i, "Recently played") } }
@@ -196,6 +210,14 @@ fun HomeScreen() {
                 is Load.Err -> item { ErrorState(s.message, onRetry = { vm.reload() }) }
                 is Load.Ok -> {
                     val feed = s.value
+                    if (feed.mixes.isNotEmpty()) {
+                        item { SectionHeader("Made for you", subtitle = "Your mixes, updated daily", modifier = Modifier.appear()) }
+                        item {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                                itemsIndexed(feed.mixes, key = { _, m -> m.id }) { i, m -> MixCard(m, Modifier.appear(i)) }
+                            }
+                        }
+                    }
                     if (feed.forYou.isNotEmpty() && feed.forYouGenre != null) {
                         item {
                             SectionHeader(
@@ -356,6 +378,41 @@ private fun WeekCard(weekMs: Long, onClick: () -> Unit) {
             Text("YOUR WEEK IN MUSIC", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
             Text(formatTotal(count.value.toLong()), style = MaterialTheme.typography.displaySmall, color = Color.White)
             Text("See your top songs, artists and listening habits", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+        }
+    }
+}
+
+/** "Your 2026 Wrapped": a glowing card that opens the year-in-review story. */
+@Composable
+private fun WrappedCard(year: Int, onClick: () -> Unit) {
+    val sweep = rememberInfiniteTransition(label = "wrapped").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "wrappedSweep",
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .appear(1)
+            .bouncyClick(pressed = 0.97f, shape = RoundedCornerShape(24.dp), onClick = onClick)
+            .drawBehind {
+                val w = size.width
+                val t = sweep.value
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF1DB954), Color(0xFF9B6BFF), Color(0xFFFF4F7B)),
+                        start = Offset(-w * 0.6f + w * t, 0f),
+                        end = Offset(w * 0.6f + w * t, size.height),
+                    ),
+                )
+            }
+            .padding(22.dp),
+    ) {
+        Column {
+            Text("ENCORE WRAPPED", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+            Text("Your $year in music", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Black)
+            Text("Your top songs, artists and more. Tap to watch.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }

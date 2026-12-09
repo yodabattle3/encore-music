@@ -46,8 +46,14 @@ class UiActions(
             Source.AUDIUS -> track.artistId?.let { go("artist/${Uri.encode(it)}") }
             Source.LOCAL -> go("local/artist/${Uri.encode(track.artist)}")
             Source.RADIO -> Unit
+            Source.PODCAST -> track.artistId?.let { openShow(it) }
         }
     }
+
+    fun openShow(id: String) = go("show/${Uri.encode(id)}")
+    fun openPodcasts() = go("podcasts")
+    fun openMix(id: String) = go("mix/${Uri.encode(id)}")
+    fun openWrapped() = go("wrapped")
 
     fun openArtist(artist: Artist) {
         if (artist.id.startsWith("local:")) go("local/artist/${Uri.encode(artist.name)}")

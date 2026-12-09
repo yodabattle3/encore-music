@@ -244,6 +244,17 @@ class PlayerConnection(private val app: EncoreApp) {
 
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
 
+    /** Jumps back or forward within the current episode (e.g. -15 s / +30 s). */
+    fun seekBy(deltaMs: Long) = withController { c ->
+        val duration = c.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+        c.seekTo((c.currentPosition + deltaMs).coerceIn(0L, (duration - 1_000).coerceAtLeast(0L)))
+    }
+
+    /** Podcasts and audiobooks always play in order, whatever the shuffle setting. */
+    fun playSpoken(tracks: List<Track>, startIndex: Int, title: String?) = play(tracks, startIndex, title, shuffle = false)
+
+    fun setSpokenSpeed(speed: Float) = app.library.updateSettings { it.copy(spokenSpeed = speed) }
+
     fun skipTo(index: Int) = withController { c ->
         if (index !in 0 until c.mediaItemCount) return@withController
         c.seekToDefaultPosition(index)

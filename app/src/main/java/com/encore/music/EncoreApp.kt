@@ -7,6 +7,7 @@ import com.encore.music.data.Net
 import androidx.media3.common.MediaItem
 import com.encore.music.data.Downloads
 import com.encore.music.data.Library
+import com.encore.music.data.ListenPositions
 import com.encore.music.data.LocalMusic
 import com.encore.music.data.Spotify
 import com.encore.music.data.Support
@@ -33,6 +34,11 @@ class EncoreApp : Application(), ImageLoaderFactory {
         private set
     lateinit var downloads: Downloads
         private set
+    /** Where you stopped in podcast episodes and audiobook chapters. */
+    lateinit var positions: ListenPositions
+        private set
+    /** Mixes shown on the home screen, so opening one shows the same songs. */
+    val mixes = MutableStateFlow<List<com.encore.music.data.Mix>>(emptyList())
     lateinit var player: PlayerConnection
         private set
     lateinit var spotify: Spotify
@@ -57,6 +63,7 @@ class EncoreApp : Application(), ImageLoaderFactory {
         super.onCreate()
         library = Library(this, appScope)
         downloads = Downloads(this, library, appScope)
+        positions = ListenPositions(this, appScope)
         player = PlayerConnection(this)
         spotify = Spotify(this, library)
         youtube = YouTube(this, library)

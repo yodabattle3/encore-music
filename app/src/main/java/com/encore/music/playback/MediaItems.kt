@@ -60,6 +60,7 @@ object MediaItems {
             source = when {
                 id.startsWith("local:") -> Source.LOCAL
                 id.startsWith("radio:") -> Source.RADIO
+                id.startsWith("pod:") -> Source.PODCAST
                 else -> Source.AUDIUS
             },
             genre = md.genre?.toString(),

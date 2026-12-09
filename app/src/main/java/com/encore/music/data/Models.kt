@@ -3,11 +3,22 @@ package com.encore.music.data
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class Source { AUDIUS, LOCAL, RADIO }
+enum class Source { AUDIUS, LOCAL, RADIO, PODCAST }
+
+/** A podcast (id "feed:<rss url>") or an audiobook (id "book:<archive.org identifier>"). */
+@Serializable
+data class Show(
+    val id: String,
+    val title: String,
+    val author: String = "",
+    val artworkUrl: String? = null,
+    val description: String = "",
+    val book: Boolean = false,
+)
 
 @Serializable
 data class Track(
-    /** Globally unique: "audius:<id>", "local:<mediaStoreId>" or "radio:<stationUuid>". */
+    /** Globally unique: "audius:<id>", "local:<mediaStoreId>", "radio:<stationUuid>" or "pod:<hash>" (podcast episode or audiobook chapter). */
     val id: String,
     val title: String,
     val artist: String,
@@ -21,9 +32,17 @@ data class Track(
     val mood: String? = null,
     val permalink: String? = null,
     val playCount: Long = 0,
+    /** Release time; for audiobook chapters, the chapter number. */
     val addedAt: Long = 0,
+    /** Show notes for podcast episodes. */
+    val notes: String? = null,
 ) {
     val isLive: Boolean get() = source == Source.RADIO
+
+    /** Podcast episodes and audiobook chapters: they remember where you stopped. */
+    val isSpoken: Boolean get() = source == Source.PODCAST
+
+    val isMusic: Boolean get() = source == Source.AUDIUS || source == Source.LOCAL
 
     /** Larger artwork for the full-screen player when the source offers it. */
     val hiResArtwork: String? get() = artworkUrl?.replace("480x480", "1000x1000")
@@ -127,6 +146,8 @@ data class AppSettings(
     val bassBoost: Int = 0,
     val speed: Float = 1f,
     val pitch: Float = 1f,
+    /** Playback speed for podcasts and audiobooks. */
+    val spokenSpeed: Float = 1f,
     val saveHistory: Boolean = true,
     /** Client ID of the user's own Spotify developer app (public value, PKCE flow). */
     val spotifyClientId: String = "",
@@ -153,6 +174,8 @@ data class LibraryState(
     val downloads: Map<String, DownloadInfo> = emptyMap(),
     val searchHistory: List<String> = emptyList(),
     val settings: AppSettings = AppSettings(),
+    /** Podcasts and audiobooks you follow, most recent first. */
+    val shows: List<Show> = emptyList(),
 )
 
 @Serializable

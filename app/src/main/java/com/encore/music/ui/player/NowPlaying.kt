@@ -55,7 +55,9 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
@@ -208,6 +210,7 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                             Source.LOCAL -> "Your device"
                             Source.RADIO -> "Radio"
                             Source.AUDIUS -> "Encore"
+                            Source.PODCAST -> track.album ?: "Podcast"
                         },
                         style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -260,7 +263,7 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                         )
                     }
                 }
-                if (!track.isLive) HeartButton(liked, onToggle = { app.library.toggleLike(track) }, size = 30.dp)
+                if (!track.isLive && !track.isSpoken) HeartButton(liked, onToggle = { app.library.toggleLike(track) }, size = 30.dp)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -275,7 +278,11 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle, accent) { app.player.toggleShuffle() }
+                if (track.isSpoken) {
+                    NudgeButton(Icons.Rounded.Replay10, "Back 10 seconds", enabled = true, direction = -1) { app.player.seekBy(-10_000) }
+                } else {
+                    ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle, accent) { app.player.toggleShuffle() }
+                }
                 NudgeButton(Icons.Rounded.SkipPrevious, "Previous", enabled = true, direction = -1) { app.player.previous() }
                 BigPlayButton(
                     playing = state.isPlaying,
@@ -284,10 +291,14 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                     modifier = Modifier.shadow(20.dp, CircleShape, clip = false, ambientColor = glow, spotColor = glow),
                 )
                 NudgeButton(Icons.Rounded.SkipNext, "Next", enabled = state.hasNext, direction = 1) { app.player.next() }
-                ToggleIcon(
-                    if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    "Repeat", state.repeat != Player.REPEAT_MODE_OFF, accent,
-                ) { app.player.cycleRepeat() }
+                if (track.isSpoken) {
+                    NudgeButton(Icons.Rounded.Forward30, "Forward 30 seconds", enabled = true, direction = 1) { app.player.seekBy(30_000) }
+                } else {
+                    ToggleIcon(
+                        if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        "Repeat", state.repeat != Player.REPEAT_MODE_OFF, accent,
+                    ) { app.player.cycleRepeat() }
+                }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -295,10 +306,23 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                 IconButton(onClick = { showSleep = true }) {
                     Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = if (timerOn) accent else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { showSpeed = true }) {
-                    Icon(Icons.Rounded.Speed, null, Modifier.size(20.dp), tint = if (settings.speed != 1f || settings.pitch != 1f) accent else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(4.dp))
-                    Text("${"%.2f".format(settings.speed).trimEnd('0').trimEnd('.')}x", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (track.isSpoken) {
+                    // Podcasts and audiobooks have their own speed: each tap steps to the next one.
+                    val speeds = listOf(0.8f, 1f, 1.2f, 1.5f, 1.75f, 2f)
+                    TextButton(onClick = {
+                        val next = speeds.firstOrNull { it > settings.spokenSpeed + 0.01f } ?: speeds.first()
+                        app.player.setSpokenSpeed(next)
+                    }) {
+                        Icon(Icons.Rounded.Speed, null, Modifier.size(20.dp), tint = if (settings.spokenSpeed != 1f) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${"%.2f".format(settings.spokenSpeed).trimEnd('0').trimEnd('.')}x", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    TextButton(onClick = { showSpeed = true }) {
+                        Icon(Icons.Rounded.Speed, null, Modifier.size(20.dp), tint = if (settings.speed != 1f || settings.pitch != 1f) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(4.dp))
+                        Text("${"%.2f".format(settings.speed).trimEnd('0').trimEnd('.')}x", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 IconButton(onClick = { ui.openEqualizer() }) {
                     Icon(Icons.Rounded.GraphicEq, "Equalizer", tint = if (settings.eqEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -312,7 +336,7 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
                         }
                     }
                 }
-                if (!track.isLive) {
+                if (!track.isLive && !track.isSpoken) {
                     IconButton(onClick = { ui.showAddToPlaylist(listOf(track)) }) {
                         Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -322,6 +346,7 @@ fun NowPlayingScreen(state: PlayerState, onCollapse: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 PANEL_TABS.forEachIndexed { i, label ->
                     if (i == 1 && track.isLive) return@forEachIndexed
+                    if (i > 0 && track.isSpoken) return@forEachIndexed
                     Box(
                         Modifier
                             .bouncyClick(shape = RoundedCornerShape(50)) { panel = i }

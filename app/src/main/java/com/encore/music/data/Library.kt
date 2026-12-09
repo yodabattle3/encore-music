@@ -146,6 +146,18 @@ class Library(context: Context, private val scope: CoroutineScope) {
         else s.copy(savedPlaylists = listOf(p) + s.savedPlaylists)
     }
 
+    // ---- Podcasts and audiobooks ----
+    fun isFollowingShow(id: String) = _state.value.shows.any { it.id == id }
+
+    fun toggleShow(show: Show): Boolean {
+        val following = !isFollowingShow(show.id)
+        update { s ->
+            if (following) s.copy(shows = listOf(show.copy(description = show.description.take(600))) + s.shows)
+            else s.copy(shows = s.shows.filterNot { it.id == show.id })
+        }
+        return following
+    }
+
     // ---- History ----
     fun recordPlay(track: Track, listenedMs: Long) {
         if (!_state.value.settings.saveHistory) return
@@ -232,6 +244,7 @@ class Library(context: Context, private val scope: CoroutineScope) {
                     followedArtists = (s.followedArtists + b.followedArtists).distinctBy { it.id },
                     favoriteStations = (s.favoriteStations + b.favoriteStations).distinctBy { it.id },
                     savedPlaylists = (s.savedPlaylists + b.savedPlaylists).distinctBy { it.id },
+                    shows = (s.shows + b.shows).distinctBy { it.id },
                     history = history,
                     searchHistory = (s.searchHistory + b.searchHistory).distinctBy { it.lowercase() }.take(20),
                     settings = b.settings.copy(

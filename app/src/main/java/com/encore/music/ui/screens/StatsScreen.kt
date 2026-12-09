@@ -84,7 +84,7 @@ private fun since(range: Int): Long {
 }
 
 private fun buildRecap(all: List<PlayEvent>, from: Long): Recap {
-    val events = all.filter { it.at >= from }
+    val events = all.filter { it.at >= from && !it.trackId.startsWith("pod:") }
     val cal = Calendar.getInstance()
     val byHour = LongArray(24)
     val byWeekday = LongArray(7)
@@ -117,7 +117,7 @@ private fun buildRecap(all: List<PlayEvent>, from: Long): Recap {
     )
 }
 
-private fun persona(byHour: LongArray): Pair<String, String> {
+internal fun persona(byHour: LongArray): Pair<String, String> {
     val peak = byHour.indices.maxByOrNull { byHour[it] } ?: 12
     return when (peak) {
         in 5..9 -> "Early bird" to "Your music starts the day — most listening happens before 10am."
@@ -127,7 +127,7 @@ private fun persona(byHour: LongArray): Pair<String, String> {
     }
 }
 
-private fun hourLabel(h: Int) = when {
+internal fun hourLabel(h: Int) = when {
     h == 0 -> "midnight"
     h < 12 -> "${h}am"
     h == 12 -> "noon"
@@ -146,7 +146,11 @@ fun StatsScreen() {
         item {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { ui.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-                Text("Your Recap", style = MaterialTheme.typography.titleLarge)
+                Text("Your Recap", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { ui.openWrapped() }) {
+                    Icon(Icons.Rounded.Insights, null, Modifier.padding(end = 6.dp))
+                    Text("Wrapped")
+                }
             }
         }
         item {

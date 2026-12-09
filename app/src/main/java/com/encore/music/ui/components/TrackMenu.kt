@@ -87,7 +87,25 @@ fun TrackMenuSheet(track: Track, context: MenuContext?, onDismiss: () -> Unit) {
                 onDismiss()
             }
 
-            if (!track.isLive) {
+            if (track.isSpoken) {
+                val finished = app.positions[track.id]?.finished == true
+                val book = track.artistId?.startsWith("book:") == true
+                MenuItem(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { act { app.player.playNext(listOf(track)) } }
+                MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { act { app.player.addToQueue(listOf(track)) } }
+                MenuItem(Icons.Rounded.Person, if (book) "Go to book" else "Go to podcast") { act { actions.openArtist(track) } }
+                MenuItem(Icons.Rounded.Favorite, if (finished) "Mark as unplayed" else "Mark as played") {
+                    act { app.positions.markFinished(track, !finished) }
+                }
+                if (app.downloads.canDownload(track)) {
+                    if (downloaded) MenuItem(Icons.Rounded.Delete, "Remove download") { act { app.downloads.remove(track.id) } }
+                    else MenuItem(Icons.Rounded.Download, "Download") {
+                        act {
+                            app.downloads.download(track)
+                            app.player.toast("Downloading…")
+                        }
+                    }
+                }
+            } else if (!track.isLive) {
                 MenuItem(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next") { act { app.player.playNext(listOf(track)) } }
                 MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue") { act { app.player.addToQueue(listOf(track)) } }
                 MenuItem(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove from Liked songs" else "Add to Liked songs") {

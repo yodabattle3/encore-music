@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -94,6 +95,10 @@ import com.encore.music.ui.screens.HomeScreen
 import com.encore.music.ui.screens.ImportScreen
 import com.encore.music.ui.screens.LibraryScreen
 import com.encore.music.ui.screens.LocalGroupScreen
+import com.encore.music.ui.screens.MixScreen
+import com.encore.music.ui.screens.PodcastsScreen
+import com.encore.music.ui.screens.ShowScreen
+import com.encore.music.ui.screens.WrappedScreen
 import com.encore.music.ui.screens.PlaylistScreen
 import com.encore.music.ui.screens.RadioScreen
 import com.encore.music.ui.screens.RemotePlaylistScreen
@@ -113,6 +118,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("home", "Home", Icons.Rounded.Home),
     Tab("search", "Search", Icons.Rounded.Search),
+    Tab("podcasts", "Podcasts", Icons.Rounded.Podcasts),
     Tab("radio", "Radio", Icons.Rounded.Radio),
     Tab("library", "Library", Icons.Rounded.LibraryMusic),
 )
@@ -213,8 +219,8 @@ fun EncoreRoot(app: EncoreApp) {
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    // The YouTube player is full screen: no mini player or tabs over it.
-                    val immersive = route == "ytplayer"
+                    // The YouTube player and Wrapped are full screen: no mini player or tabs over them.
+                    val immersive = route == "ytplayer" || route == "wrapped"
                     AnimatedVisibility(
                         visible = !immersive,
                         enter = expandVertically(tween(320, easing = Emphasized)) + fadeIn(),
@@ -255,6 +261,14 @@ fun EncoreRoot(app: EncoreApp) {
                     composable("home") { HomeScreen() }
                     composable("search") { SearchScreen() }
                     composable("radio") { RadioScreen() }
+                    composable("podcasts") { PodcastsScreen() }
+                    composable("show/{id}") { ShowScreen(it.arguments?.getString("id").orEmpty()) }
+                    composable("mix/{id}") { MixScreen(it.arguments?.getString("id").orEmpty()) }
+                    composable(
+                        "wrapped",
+                        enterTransition = { slideInVertically(tween(420, easing = Emphasized)) { it / 3 } + fadeIn(tween(300)) },
+                        popExitTransition = { slideOutVertically(tween(320)) { it / 3 } + fadeOut(tween(250)) },
+                    ) { WrappedScreen() }
                     composable("library") { LibraryScreen() }
                     composable("stats") { StatsScreen() }
                     composable("settings") { SettingsScreen() }

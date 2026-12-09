@@ -17,7 +17,7 @@ object Recommender {
     ): List<Track> = when (seed.source) {
         Source.AUDIUS -> audiusRadio(seed, exclude, size)
         Source.LOCAL -> localRadio(seed, localLibrary, exclude, size)
-        Source.RADIO -> emptyList()
+        Source.RADIO, Source.PODCAST -> emptyList()
     }
 
     private suspend fun audiusRadio(seed: Track, exclude: Set<String>, size: Int): List<Track> = coroutineScope {
