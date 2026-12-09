@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.encore.music.data.AppSettings
 import com.encore.music.data.Backup
+import com.encore.music.data.EpisodeCheck
+import com.encore.music.ui.components.rememberNotificationAsk
 import com.encore.music.data.LibraryState
 import com.encore.music.data.Support
 import com.encore.music.ui.components.ConnectionCheckDialog
@@ -83,6 +85,7 @@ fun SettingsScreen() {
     val scope = rememberCoroutineScope()
     val updateInfo by app.updater.available.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val askNotify = rememberNotificationAsk()
     var pendingRestore by remember { mutableStateOf<LibraryState?>(null) }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -150,6 +153,13 @@ fun SettingsScreen() {
             ) { v -> set { it.copy(autoDownloadPlayed = v) } }
         }
         item {
+            Toggle(
+                "Keep YouTube songs going with the screen off",
+                "When the screen turns off or you leave Encore, it carries on with the same songs from Audius or your phone. Nothing is downloaded.",
+                s.screenOffSwitch,
+            ) { v -> set { it.copy(screenOffSwitch = v) } }
+        }
+        item {
             var fade by remember(s.fadeSeconds) { mutableFloatStateOf(s.fadeSeconds.toFloat()) }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text("Fade between songs", style = MaterialTheme.typography.bodyLarge)
@@ -175,6 +185,21 @@ fun SettingsScreen() {
                         FilterChip(selected = s.speed == sp, onClick = { app.player.setSpeed(sp, s.pitch) }, label = { Text("${sp}x") })
                     }
                 }
+            }
+        }
+
+        item { Group("Podcasts") }
+        item {
+            Toggle("New episode alerts", "Get a notification when podcasts you follow post a new episode", s.episodeAlerts) { v ->
+                set { it.copy(episodeAlerts = v) }
+                EpisodeCheck.schedule(context, app.library.settings.value)
+                if (v) askNotify()
+            }
+        }
+        item {
+            Toggle("Download new episodes", "Save new episodes of podcasts you follow, so they play offline", s.autoDownloadEpisodes) { v ->
+                set { it.copy(autoDownloadEpisodes = v) }
+                EpisodeCheck.schedule(context, app.library.settings.value)
             }
         }
 

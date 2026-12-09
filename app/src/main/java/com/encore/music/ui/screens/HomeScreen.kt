@@ -134,6 +134,8 @@ fun HomeScreen() {
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val localTracks by app.localTracks.collectAsState()
     val recent = remember(library.history.firstOrNull()?.at) { app.library.recentTracks(30).filter { !it.isSpoken }.take(12) }
+    val positions by app.positions.state.collectAsState()
+    val continuing = remember(positions) { app.positions.inProgress().take(10) }
     val weekMs = remember(library.history.size) {
         val since = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
         library.history.filter { it.at >= since }.sumOf { it.listenedMs }
@@ -199,6 +201,15 @@ fun HomeScreen() {
             if (recent.isNotEmpty()) {
                 item { SectionHeader("Quick picks", subtitle = "Jump back in", modifier = Modifier.appear(1)) }
                 item { QuickPicksGrid(recent.take(6)) { i -> app.player.play(recent, i, "Recently played") } }
+            }
+
+            if (continuing.isNotEmpty()) {
+                item { SectionHeader("Continue listening", subtitle = "Podcasts and audiobooks you started", modifier = Modifier.appear(2)) }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        itemsIndexed(continuing, key = { _, p -> p.track.id }) { i, p -> ContinueCard(p, Modifier.appear(i)) }
+                    }
+                }
             }
 
             if (weekMs > 60_000) {

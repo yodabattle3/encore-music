@@ -155,6 +155,7 @@ class PlayerConnection(private val app: EncoreApp) {
         title: String? = null,
         shuffle: Boolean? = null,
         randomStart: Boolean = false,
+        startPositionMs: Long = 0L,
     ) {
         if (tracks.isEmpty()) return
         withController { c ->
@@ -168,7 +169,8 @@ class PlayerConnection(private val app: EncoreApp) {
                 items = listOf(first) + items.filter { it.mediaId != first.mediaId }.shuffled()
                 start = 0
             }
-            c.setMediaItems(items, start, C.TIME_UNSET)
+            val position = if (originalOrder == null && startPositionMs > 0) startPositionMs else C.TIME_UNSET
+            c.setMediaItems(items, start, position)
             c.playlistMetadata = MediaMetadata.Builder().setTitle(title).build()
             c.prepare()
             c.play()

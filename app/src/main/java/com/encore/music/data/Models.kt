@@ -140,6 +140,12 @@ data class AppSettings(
     val autoDownloadLiked: Boolean = false,
     /** Save Audius songs after you listen to them, so they play offline next time. */
     val autoDownloadPlayed: Boolean = false,
+    /** When the screen turns off during YouTube songs, carry on with copies from Audius or the phone. */
+    val screenOffSwitch: Boolean = true,
+    /** Notify when followed podcasts post new episodes. */
+    val episodeAlerts: Boolean = true,
+    /** Save new episodes of followed podcasts to the phone. */
+    val autoDownloadEpisodes: Boolean = false,
     val eqEnabled: Boolean = false,
     val eqPreset: Int = -1,
     val eqBands: List<Int> = emptyList(),

@@ -2,6 +2,8 @@ package com.encore.music
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -55,13 +57,25 @@ class MainActivity : ComponentActivity() {
         const val SHORTCUT_ACTION = "com.encore.music.SHORTCUT"
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val disconnectLater = Runnable { app.player.disconnect() }
+
     override fun onStart() {
         super.onStart()
+        handler.removeCallbacks(disconnectLater)
         app.player.connect()
     }
 
     override fun onStop() {
-        app.player.disconnect()
+        // YouTube's player has to stop now. If it was playing, Encore's own player carries on with
+        // copies of the same songs, so the music keeps going with the screen off.
+        val tookOver = !isChangingConfigurations && app.ytHandoff.leaveApp()
+        if (tookOver) {
+            // Give the player a moment to start before letting go of it.
+            handler.postDelayed(disconnectLater, 4_000)
+        } else {
+            app.player.disconnect()
+        }
         super.onStop()
     }
 }

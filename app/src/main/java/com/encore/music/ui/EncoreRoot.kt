@@ -108,6 +108,10 @@ import com.encore.music.ui.screens.SpotifyPlaylistScreen
 import com.encore.music.ui.screens.SpotifyScreen
 import com.encore.music.ui.screens.StatsScreen
 import com.encore.music.ui.screens.YouTubePlayerScreen
+import com.encore.music.ui.screens.LocalYtPlayer
+import com.encore.music.ui.screens.YtDock
+import com.encore.music.ui.screens.YtPlayerHost
+import com.encore.music.ui.screens.YtPlayerState
 import com.encore.music.ui.screens.YouTubePlaylistScreen
 import com.encore.music.ui.screens.YouTubeScreen
 import com.encore.music.ui.theme.BrandGradient
@@ -133,6 +137,8 @@ fun EncoreRoot(app: EncoreApp) {
     var menu by remember { mutableStateOf<Pair<Track, MenuContext?>?>(null) }
     var addToPlaylist by remember { mutableStateOf<List<Track>?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val yt = remember { YtPlayerState() }
+    val ytQueue by app.youtubeQueue.state.collectAsStateWithLifecycle()
 
     val actions = remember(nav) {
         UiActions(
@@ -189,7 +195,19 @@ fun EncoreRoot(app: EncoreApp) {
                     restoreState = true
                 }
                 "youtube" -> actions.openYouTube()
+                "podcasts" -> actions.openPodcasts()
+                else -> if (target.startsWith("show:")) actions.openShow(target.removePrefix("show:"))
             }
+        }
+    }
+
+    // When the screen went off mid-YouTube and Encore's player took over, show that player on return.
+    LaunchedEffect(Unit) {
+        app.ytHandoff.handedOff.collect { handed ->
+            if (!handed) return@collect
+            app.ytHandoff.consume()
+            if (nav.currentDestination?.route == "ytplayer") nav.popBackStack()
+            playerOpen = true
         }
     }
 
@@ -210,6 +228,7 @@ fun EncoreRoot(app: EncoreApp) {
         LocalLibrary provides library,
         LocalNowPlayingId provides playerState.track?.id,
         LocalDownloadProgress provides downloads,
+        LocalYtPlayer provides yt,
     ) {
         // Registered first so the player's own back handlers (e.g. closing the lyrics panel) win.
         BackHandler(enabled = playerOpen) { playerOpen = false }
@@ -227,8 +246,16 @@ fun EncoreRoot(app: EncoreApp) {
                         exit = shrinkVertically(tween(260)) + fadeOut(),
                     ) {
                         Column(Modifier.navigationBarsPadding()) {
+                            // YouTube keeps playing in this dock while you browse.
                             AnimatedVisibility(
-                                visible = playerState.track != null,
+                                visible = ytQueue != null,
+                                enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
+                                exit = slideOutVertically { it } + fadeOut(),
+                            ) {
+                                YtDock(onExpand = { actions.openYtPlayer() })
+                            }
+                            AnimatedVisibility(
+                                visible = playerState.track != null && ytQueue == null,
                                 enter = slideInVertically(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)) { it } + fadeIn(),
                                 exit = slideOutVertically { it } + fadeOut(),
                             ) {
@@ -297,6 +324,9 @@ fun EncoreRoot(app: EncoreApp) {
                     }
                 }
             }
+
+            // YouTube's video, drawn over the player screen or the dock, whichever is showing.
+            YtPlayerHost(expanded = route == "ytplayer", covered = playerOpen && playerState.track != null)
 
             AnimatedVisibility(
                 visible = playerOpen && playerState.track != null,

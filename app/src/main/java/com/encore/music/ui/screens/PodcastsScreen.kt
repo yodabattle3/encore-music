@@ -336,7 +336,7 @@ fun ShowRow(show: Show, rank: Int?, modifier: Modifier = Modifier, onClick: () -
 
 /** A started episode or chapter with how far you got. Tap to carry on. */
 @Composable
-private fun ContinueCard(p: Position, modifier: Modifier = Modifier) {
+internal fun ContinueCard(p: Position, modifier: Modifier = Modifier) {
     val ui = LocalActions.current
     val app = ui.app
     var loading by remember { mutableStateOf(false) }
@@ -510,6 +510,7 @@ fun ShowScreen(id: String) {
     val positions by app.positions.state.collectAsState()
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val askNotify = com.encore.music.ui.components.rememberNotificationAsk()
 
     when (val s = state) {
         Load.Loading -> Column(Modifier.fillMaxSize().statusBarsPadding()) { BackRow(); LoadingState() }
@@ -591,6 +592,7 @@ fun ShowScreen(id: String) {
                             FollowButton(following) {
                                 val now = app.library.toggleShow(show)
                                 app.player.toast(if (now) "Following ${show.title}" else "Unfollowed")
+                                if (now && !show.book && app.library.settings.value.episodeAlerts) askNotify()
                             }
                         }
                     }

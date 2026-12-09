@@ -238,6 +238,8 @@ class PlaybackService : MediaLibraryService() {
     // ---- Like button on the lock screen, notification and in the car ----
 
     private val likeCommand = SessionCommand(CMD_TOGGLE_LIKE, Bundle.EMPTY)
+    private val back10Command = SessionCommand(CMD_BACK_10, Bundle.EMPTY)
+    private val forward30Command = SessionCommand(CMD_FORWARD_30, Bundle.EMPTY)
 
     private fun observeLikes() {
         scope.launch {
@@ -245,11 +247,25 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Shows a heart next to the media controls, filled when the current song is liked. */
+    /**
+     * Shows a heart next to the media controls, filled when the current song is liked. Podcasts and
+     * audiobooks get 10-second back and 30-second forward buttons instead.
+     */
     private fun updateLikeButton() {
         val s = session ?: return
         val track = player.currentMediaItem?.let(MediaItems::track)
-        val buttons: ImmutableList<CommandButton> = if (track == null || track.isLive || track.isSpoken) {
+        val buttons: ImmutableList<CommandButton> = if (track != null && track.isSpoken) {
+            ImmutableList.of(
+                CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+                    .setDisplayName("Back 10 seconds")
+                    .setSessionCommand(back10Command)
+                    .build(),
+                CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+                    .setDisplayName("Forward 30 seconds")
+                    .setSessionCommand(forward30Command)
+                    .build(),
+            )
+        } else if (track == null || track.isLive) {
             ImmutableList.of()
         } else {
             val liked = app.library.isLiked(track.id)
@@ -433,7 +449,11 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(likeCommand).build()
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(likeCommand)
+                .add(back10Command)
+                .add(forward30Command)
+                .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
                 .build()
@@ -448,6 +468,16 @@ class PlaybackService : MediaLibraryService() {
             if (customCommand.customAction == CMD_TOGGLE_LIKE) {
                 player.currentMediaItem?.let(MediaItems::track)?.takeIf { !it.isLive }?.let { app.library.toggleLike(it) }
                 updateLikeButton()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == CMD_BACK_10) {
+                player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0))
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == CMD_FORWARD_30) {
+                val target = player.currentPosition + 30_000
+                val length = player.duration
+                player.seekTo(if (length != C.TIME_UNSET && length > 0) target.coerceAtMost(length - 1_000) else target)
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return super.onCustomCommand(session, controller, customCommand, args)
@@ -558,6 +588,8 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val CMD_TOGGLE_LIKE = "com.encore.music.TOGGLE_LIKE"
+        const val CMD_BACK_10 = "com.encore.music.BACK_10"
+        const val CMD_FORWARD_30 = "com.encore.music.FORWARD_30"
         const val TICK_MS = 200L
         const val SLEEP_FADE_MS = 20_000L
     }

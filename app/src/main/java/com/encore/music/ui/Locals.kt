@@ -81,6 +81,9 @@ class UiActions(
         app.youtubeQueue.start(videos, index, title, shuffle)
         go("ytplayer")
     }
+
+    /** Opens the full YouTube player from the docked one. */
+    fun openYtPlayer() = go("ytplayer")
     fun openImport(link: String = "") = go("import?link=${Uri.encode(link)}")
 }
 
