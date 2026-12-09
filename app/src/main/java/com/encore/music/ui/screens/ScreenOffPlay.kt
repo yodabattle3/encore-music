@@ -71,7 +71,7 @@ fun ScreenOffPlayDialog(videos: List<YtVideo>, title: String?, onDismiss: () -> 
     val found = result?.first.orEmpty()
     val missing = result?.second.orEmpty()
     val toSave = remember(found) { found.filter { app.downloads.canDownload(it) && !app.downloads.isDownloaded(it.id) } }
-    var save by rememberSaveable { mutableStateOf(true) }
+    var save by rememberSaveable { mutableStateOf(false) }
     var showMissing by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
@@ -90,7 +90,7 @@ fun ScreenOffPlayDialog(videos: List<YtVideo>, title: String?, onDismiss: () -> 
                         Text("Checked $done of ${wanted.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     found.isEmpty() -> Text("None of these songs are on your phone or on Audius, so they can only play on the YouTube player screen.")
-                    else -> Text("Found ${found.size} of ${wanted.size} songs. They'll keep playing with the screen off, from the lock screen and in the car.")
+                    else -> Text("Found ${found.size} of ${wanted.size} songs. They stream with the screen off, from the lock screen and in the car. Nothing needs downloading.")
                 }
 
                 if (toSave.isNotEmpty()) {
@@ -101,9 +101,9 @@ fun ScreenOffPlayDialog(videos: List<YtVideo>, title: String?, onDismiss: () -> 
                     ) {
                         Checkbox(checked = save, onCheckedChange = { save = it })
                         Column {
-                            Text("Save ${toSave.size} songs to my phone", style = MaterialTheme.typography.bodyMedium)
+                            Text("Also save ${toSave.size} songs to my phone (optional)", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Plays offline next time" + if (bytes > 0) " · about ${Formatter.formatShortFileSize(context, bytes)}" else "",
+                                "Only needed to play without internet" + if (bytes > 0) " · about ${Formatter.formatShortFileSize(context, bytes)}" else "",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

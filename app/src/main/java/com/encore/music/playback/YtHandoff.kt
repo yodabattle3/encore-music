@@ -163,7 +163,7 @@ class YtHandoff(private val app: EncoreApp) {
     private fun sameLength(a: Long, b: Long) = a > 0 && b > 0 && abs(a - b) <= 3_000
 
     private companion object {
-        /** About two hours of music. */
-        const val LOOKAHEAD = 30
+        /** About four hours of music. */
+        const val LOOKAHEAD = 60
     }
 }
